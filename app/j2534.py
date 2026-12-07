@@ -124,32 +124,76 @@ class J2534OBD:
             except Exception:
                 pass
             self.opened = False
-    def query(self, mode, pid=None, timeout=1.4):
-        if mode not in (0x01, 0x03):
-            raise AdapterError('Faqat OBD Mode 01 va 03 ruxsat etiladi.')
-        if mode == 0x01 and pid not in [0,0x20,0x40]+[p[0] for p in PIDS.values()]:
+    def query(self, mode, pid=None, timeout=1.4, frame=0):
+        """Whitelisted read-only SAE OBD modes, response from physical ECU 7E8..7EF."""
+        if mode not in (0x01,0x02,0x03,0x07,0x09,0x0A):
+            raise AdapterError('Faqat OBD faqat-o‘qish rejimlari ruxsat etilgan.')
+        valid_pids=[0,0x20,0x40]+[p[0] for p in PIDS.values()]
+        if mode in (1,2) and pid not in valid_pids:
             raise AdapterError('PID ruxsat etilmagan.')
-        payload = bytes([mode]+([] if pid is None else [pid]))
-        tx = _msg(0x7E0,payload,FRAME_PAD)
-        cnt = C.c_uint32(1)
+        if mode==9 and pid not in (0x02,0x04):
+            raise AdapterError('Mode 09: faqat VIN yoki calibration ID.')
+        if mode in (3,7,10) and pid is not None:
+            raise AdapterError('DTC rejimida PID bo‘lmasligi kerak.')
+        if mode == 2 and frame != 0:
+            raise AdapterError('Hozircha faqat 0-frame.')
+        payload=bytes([mode]+([] if pid is None else [pid])+
+                      ([frame] if mode==2 else []))
+        tx=_msg(0x7E0,payload,FRAME_PAD)
+        cnt=C.c_uint32(1)
         self._check(self.dll.PassThruWriteMsgs(self.channel.value,C.byref(tx),C.byref(cnt),1000),'WriteMsgs')
-        end = time.monotonic()+timeout
-        while time.monotonic() < end:
-            rx = Msg()
-            nr = C.c_uint32(1)
-            rv = self.dll.PassThruReadMsgs(self.channel.value,C.byref(rx),C.byref(nr),125)
-            if rv or not nr.value or rx.DataSize < 5:
+        end=time.monotonic()+timeout
+        while time.monotonic()<end:
+            rx=Msg()
+            nr=C.c_uint32(1)
+            rv=self.dll.PassThruReadMsgs(self.channel.value,C.byref(rx),C.byref(nr),125)
+            if rv or not nr.value or rx.DataSize<5:
                 continue
-            canid = int.from_bytes(bytes(rx.Data[:4]),'big')
-            if not 0x7E8 <= canid <= 0x7EF:
+            canid=int.from_bytes(bytes(rx.Data[:4]),'big')
+            if not 0x7E8<=canid<=0x7EF:
                 continue
-            content = bytes(rx.Data[4:rx.DataSize])
-            if content and content[0] == mode+0x40 and (pid is None or len(content)>1 and content[1] == pid):
-                # Mode 03: response 43 <number_of_DTCs> <DTC bytes...>.
-                # Skip the count before decoding two-byte trouble codes.
-                # Mode 01: response 41 <PID> <PID data...>.
-                return content[2:] if mode == 3 else content[2:]
+            content=bytes(rx.Data[4:rx.DataSize])
+            if not content or content[0] != mode+0x40:
+                continue
+            if pid is not None and (len(content)<2 or content[1]!=pid):
+                continue
+            if mode==2 and (len(content)<3 or content[2]!=frame):
+                continue
+            if mode in (3,7,10):
+                # SAE DTC response uses a count before 2-byte codes.
+                return content[2:] if len(content)>1 else b''
+            if mode==2:return content[3:]
+            return content[2:]
         return None
+
+    def dtc_status(self):
+        results={}
+        for mode,label in ((3,'stored'),(7,'pending'),(10,'permanent')):
+            payload=self.query(mode,None,timeout=1.5)
+            results[label]={"status":"no_response","codes":[]} if payload is None else {
+                "status":"responded","codes":decode_dtcs(payload)}
+        return results
+
+    def freeze_frame(self):
+        """Mode 02 frame 0, with a no-response distinction."""
+        out={}
+        for key,(pid,_,_) in PIDS.items():
+            payload=self.query(2,pid,timeout=.5,frame=0)
+            out[key]=None if payload is None else decode_pid(pid,payload)
+        return out
+
+    def identity(self):
+        """SAE Mode09; returned calibration bytes are not interpreted as BCM identity."""
+        from .advanced import decode_vin_payload
+        vraw=self.query(9,0x02,timeout=2.5)
+        craw=self.query(9,0x04,timeout=2.5)
+        return {
+            "vin": decode_vin_payload(vraw),
+            "vin_status":"no_response" if vraw is None else "unverified_decode",
+            "calibration_raw_hex":None if craw is None else craw.hex(),
+            "calibration_status":"no_response" if craw is None else "raw_unverified",
+            "notice":"VIN va calibration ID javoblari ISO-TP/ECU variantiga qarab qo‘shimcha tekshiruv talab qiladi; BCM/TCM identifikatsiyasi emas."
+        }
     def read(self):
         result = {}
         for name,(pid,_,_) in PIDS.items():
