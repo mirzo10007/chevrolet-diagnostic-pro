@@ -39,15 +39,15 @@ class VINProgrammingTests(unittest.TestCase):
 
     def test_mode09_vin_decoding_with_item_index(self):
         from app.advanced import decode_vin_payload
-        self.assertEqual(decode_vin_payload(b"\\x01" + VIN.encode("ascii")), VIN)
-        self.assertEqual(decode_vin_payload(b"\\x00\\x01" + VIN.encode("ascii")), VIN)
-        self.assertIsNone(decode_vin_payload(b"\\x01" + b"BAD"))
+        self.assertEqual(decode_vin_payload(bytes([1]) + VIN.encode("ascii")), VIN)
+        self.assertEqual(decode_vin_payload(bytes([0,1]) + VIN.encode("ascii")), VIN)
+        self.assertIsNone(decode_vin_payload(bytes([1]) + b"BAD"))
 
     def test_j2534_identity_read_only_response(self):
         from app.j2534 import J2534OBD
         adapter = object.__new__(J2534OBD)
         adapter.query = lambda mode,pid,timeout=2.5: (
-            b"\\x01"+VIN.encode("ascii") if (mode,pid)==(9,2)
+            bytes([1])+VIN.encode("ascii") if (mode,pid)==(9,2)
             else b"\\x01EXAMPLE_CAL" if (mode,pid)==(9,4)
             else None
         )
