@@ -9,11 +9,14 @@ from .core import MODELS,PIDS,DTC_DESCRIPTIONS,Simulator
 from .j2534 import registered_drivers,J2534OBD
 from .diagnosis import analyze,format_report
 from .storage import record_session,get_sessions
+from .advanced import scan_blocks,snapshot,compare_snapshots,summarize_series,system_capabilities
+from .selftest import check_environment
+import json
 
 class GUI:
     def __init__(self,root):
         self.root=root
-        root.title('Chevrolet Diagnostic Pro — OFFLINE v0.3')
+        root.title('Chevrolet Diagnostic Pro — OFFLINE v0.5')
         root.geometry('1000x710')
         self.backend=None
         self.active=False
@@ -24,6 +27,11 @@ class GUI:
         self.last_values={}
         self.vin=tk.StringVar(value='')
         self.points=[]
+        self.before_snapshot=None
+        self.after_snapshot=None
+        self.series=[]
+        self.plot_x=tk.StringVar(value='rpm')
+        self.plot_y=tk.StringVar(value='coolant')
         self.model=tk.StringVar(value='Cobalt')
         self.year=tk.StringVar(value='2020')
         self.mode=tk.StringVar(value='DEMO')
@@ -69,6 +77,8 @@ class GUI:
         tabs.add(auto,text='Cobalt AutoStart')
         tabs.add(history,text='Jurnal')
         tabs.add(guide,text='Nosozlikni bartaraf etish')
+        advanced=ttk.Frame(tabs,padding=10)
+        tabs.add(advanced,text='Kengaytirilgan tekshiruv')
         controls=ttk.Frame(live)
         controls.pack(fill='x')
         ttk.Label(controls,text='Demo yuklama').pack(side='left')
@@ -82,6 +92,12 @@ class GUI:
         self.table.pack(fill='both',expand=True,pady=10)
         for key,(pid,label,unit) in PIDS.items():
             self.table.insert('','end',iid=key,values=(label,'—',unit))
+        selectors=ttk.Frame(live)
+        selectors.pack(fill='x')
+        ttk.Label(selectors,text='Grafik 1').pack(side='left')
+        ttk.Combobox(selectors,textvariable=self.plot_x,values=list(PIDS),width=12,state='readonly').pack(side='left',padx=5)
+        ttk.Label(selectors,text='Grafik 2').pack(side='left')
+        ttk.Combobox(selectors,textvariable=self.plot_y,values=list(PIDS),width=12,state='readonly').pack(side='left',padx=5)
         self.graph=tk.Canvas(live,height=130,bg='#132039')
         self.graph.pack(fill='x')
         ttk.Button(dtc,text='Xatolarni o‘qish (Mode 03)',command=self.read_dtcs).pack(anchor='w',pady=8)
@@ -107,6 +123,16 @@ class GUI:
         ttk.Entry(vinbar,textvariable=self.vin,width=22).pack(side='left',padx=8)
         self.guideview=tk.Text(guide,wrap='word',height=20)
         self.guideview.pack(fill='both',expand=True)
+        buttons=ttk.Frame(advanced)
+        buttons.pack(fill='x')
+        ttk.Button(buttons,text='Barcha bloklar holati',command=self.scan_all).pack(side='left',padx=4)
+        ttk.Button(buttons,text='Adapter o‘zini tekshirish',command=self.self_check).pack(side='left',padx=4)
+        ttk.Button(buttons,text='Oldingi holatni saqlash',command=lambda:self.capture('before')).pack(side='left',padx=4)
+        ttk.Button(buttons,text='Keyingi holatni saqlash',command=lambda:self.capture('after')).pack(side='left',padx=4)
+        ttk.Button(buttons,text='Solishtirish',command=self.compare).pack(side='left',padx=4)
+        ttk.Button(buttons,text='Freeze Frame holati',command=self.freeze_status).pack(side='left',padx=4)
+        self.advancedview=tk.Text(advanced,wrap='word',height=25)
+        self.advancedview.pack(fill='both',expand=True,pady=8)
         self.history=tk.Text(history,height=20)
         self.history.pack(fill='both',expand=True)
         ttk.Label(frame,textvariable=self.status,relief='sunken',padding=7).pack(fill='x',pady=5)
@@ -189,6 +215,10 @@ class GUI:
                 elif typ=='data':
                     self.busy=False
                     if self.active:self.values(data)
+                elif typ=='advanced':
+                    self.busy=False
+                    title,result=data
+                    self.advanced_text(title+'\\n'+json.dumps(result,ensure_ascii=False,indent=2))
                 elif typ=='dtcs':
                     self.busy=False
                     self.show_dtcs(data)
@@ -203,18 +233,22 @@ class GUI:
         for key,(_,label,unit) in PIDS.items():
             val=data.get(key)
             self.table.item(key,values=(label,'—' if val is None else f'{val:.1f}',unit))
-        if data.get('rpm') is not None:
-            self.points=(self.points+[data['rpm']])[-100:]
+        self.series=(self.series+[dict(data)])[-100:]
         self.graph.delete('all')
         w=max(250,self.graph.winfo_width())
         h=130
-        self.graph.create_text(12,10,text='RPM',fill='white',anchor='nw')
-        if len(self.points)>1:
-            maximum=max(3500,max(self.points)*1.15)
+        for key,color in ((self.plot_x.get(),'#4bddab'),(self.plot_y.get(),'#fac963')):
+            readings=[sample.get(key) for sample in self.series]
+            available=[v for v in readings if isinstance(v,(int,float))]
+            if len(available)<2:continue
+            high=max(available); low=min(available)
+            span=max(1,high-low)
             coords=[]
-            for i,v in enumerate(self.points):
-                coords.extend([10+i*(w-20)/99,h-12-v/maximum*(h-38)])
-            self.graph.create_line(*coords,fill='#4bddab',width=2)
+            for i,val in enumerate(readings):
+                if not isinstance(val,(int,float)):continue
+                coords.extend([10+i*(w-20)/99,h-12-(val-low)/span*(h-38)])
+            if len(coords)>=4:self.graph.create_line(*coords,fill=color,width=2)
+        self.graph.create_text(12,10,text=self.plot_x.get()+' / '+self.plot_y.get(),fill='white',anchor='nw')
         record={'vaqt':datetime.now().isoformat(timespec='seconds'),
                 'model':self.model.get(),'yil':self.year.get(),
                 'rejim':self.mode.get(),**data}
@@ -262,6 +296,51 @@ class GUI:
             messagebox.showinfo('Saqlandi','Diagnostika tarixi SQLite bazasiga saqlandi.')
         except Exception as exc:
             messagebox.showerror('Saqlash xatosi',str(exc))
+    def advanced_text(self,value):
+        self.advancedview.delete('1.0','end')
+        self.advancedview.insert('end',value)
+    def self_check(self):
+        self.advanced_text(json.dumps(check_environment(),ensure_ascii=False,indent=2))
+    def scan_all(self):
+        if not self.active or self.backend is None:
+            self.advanced_text('Adapter ulanmagan. ECM, TCM, ABS, SRS va BCM holatini tasdiqlab bo‘lmaydi.')
+            return
+        if self.busy:
+            self.advanced_text('Adapter band: sensor o‘qish tugagach qayta urinib ko‘ring.')
+            return
+        if isinstance(self.backend,Simulator):
+            self.advanced_text('DEMO natijasi:\\n'+json.dumps(scan_blocks(None,True),ensure_ascii=False,indent=2))
+            return
+        self.busy=True
+        backend=self.backend
+        def worker():
+            try:self.q.put(('advanced',('Standart OBD avtomatik tekshiruv',scan_blocks(backend))))
+            except Exception as exc:self.q.put(('error',str(exc)))
+        threading.Thread(target=worker,daemon=True).start()
+    def freeze_status(self):
+        self.advanced_text('Freeze Frame (Mode 02) va DTC statuslari uchun protokol adapterda hali tasdiqlanmagan.\\n'
+                           'Bu jonli sensor qiymatlari Freeze Frame emas. DEMOda ham bu farq saqlanadi.\\n'
+                           'Mode 03: saqlangan DTC; Mode 07: pending; Mode 0A: permanent — keyingi moslik sinovi.')
+    def capture(self,phase):
+        if not self.active or self.backend is None:
+            messagebox.showinfo('Ulanish','Avval DEMO yoki J2534 ga ulang.')
+            return
+        snap=snapshot(self.model.get(),self.year.get(),self.mode.get(),
+                      self.last_values,self.last_codes,self.vin.get(),
+                      phase=phase,source='simulated' if isinstance(self.backend,Simulator) else 'generic-obd')
+        if phase=='before':self.before_snapshot=snap
+        else:self.after_snapshot=snap
+        self.advanced_text(json.dumps(snap,ensure_ascii=False,indent=2))
+        self.note(phase+' diagnostika tasviri saqlandi (operativ xotirada)')
+    def compare(self):
+        if not self.before_snapshot or not self.after_snapshot:
+            messagebox.showinfo('Solishtirish','Avval oldingi va keyingi holatni saqlang.')
+            return
+        try:
+            result=compare_snapshots(self.before_snapshot,self.after_snapshot)
+            self.advanced_text(json.dumps(result,ensure_ascii=False,indent=2))
+        except ValueError as exc:
+            messagebox.showerror('Solishtirish xatosi',str(exc))
     def export(self):
         if not self.log:
             messagebox.showinfo('CSV','Hali yozuv yo‘q')
