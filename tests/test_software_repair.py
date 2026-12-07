@@ -35,7 +35,8 @@ class SoftwareRepairTests(unittest.TestCase):
         p=self.plan(vin="1G1JC5SH9D4123456",ecu_part="ECM-01",calibration="CAL-01")
         c={x:True for x in ("recorded_baseline","power_supply","vehicle_secure",
                             "authorized_tool","matching_calibration","recovery_procedure")}
-        result=check_oem_handoff(p,c,"1G1JC5SH9D4123456","OEM bulletin 123")
+        result=check_oem_handoff(p,c,"1G1JC5SH9D4123456","OEM bulletin 123",
+                                 scanned_vin="1G1JC5SH9D4123456")
         self.assertTrue(result["all_operator_checks_documented"])
         self.assertFalse(result["ecu_write_enabled"])
         self.assertFalse(result["repair_confirmed"])
@@ -62,3 +63,14 @@ class SoftwareRepairTests(unittest.TestCase):
     def test_vin_rule(self):
         self.assertTrue(valid_vin("1G1JC5SH9D4123456"))
         self.assertFalse(valid_vin("1G1JC5SH9D4IO3456"))
+
+    def test_no_scanned_vin_never_ready(self):
+        p=self.plan(vin="1G1JC5SH9D4123456",ecu_part="ECM-01",calibration="CAL-01")
+        checks={name:True for name in (
+            "recorded_baseline","power_supply","vehicle_secure","authorized_tool",
+            "matching_calibration","recovery_procedure"
+        )}
+        result=check_oem_handoff(p,checks,"1G1JC5SH9D4123456","OEM bulletin 123")
+        self.assertFalse(result["all_operator_checks_documented"])
+        self.assertTrue(any("obd_mode09" in text.lower() for text in result["blockers"]))
+        self.assertFalse(result["ecu_write_enabled"])
