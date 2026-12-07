@@ -13,12 +13,14 @@ from .advanced import scan_blocks,snapshot,compare_snapshots,summarize_series,sy
 from .selftest import check_environment
 from .customers import add_visit,list_visits
 from .software_diagnostics import inspect_software
+from .technician import format_workflow,guidance_text,connection_help
 import json
 
 class GUI:
     def __init__(self,root):
         self.root=root
-        root.title('Chevrolet Diagnostic Pro — OFFLINE v0.5')
+        root.title('Chevrolet Diagnostic Pro — Usta rejimi — OFFLINE v0.6')
+        root.minsize(910,630)
         root.geometry('1000x710')
         self.backend=None
         self.active=False
@@ -36,6 +38,8 @@ class GUI:
         self.before_snapshot=None
         self.after_snapshot=None
         self.last_identity={}
+        self.codes_read=False
+        self.compared=False
         self.series=[]
         self.plot_x=tk.StringVar(value='rpm')
         self.plot_y=tk.StringVar(value='coolant')
@@ -79,6 +83,8 @@ class GUI:
         auto=ttk.Frame(tabs,padding=10)
         history=ttk.Frame(tabs,padding=10)
         guide=ttk.Frame(tabs,padding=10)
+        home=ttk.Frame(tabs,padding=12)
+        tabs.add(home,text='USTA REJIMI')
         tabs.add(live,text='Jonli sensorlar')
         tabs.add(dtc,text='DTC xatolar')
         tabs.add(auto,text='Cobalt AutoStart')
@@ -86,6 +92,26 @@ class GUI:
         tabs.add(guide,text='Nosozlikni bartaraf etish')
         advanced=ttk.Frame(tabs,padding=10)
         tabs.add(advanced,text='Kengaytirilgan tekshiruv')
+        self.tabs=tabs
+        self.home_tab=home
+        ttk.Label(home,text='AVTOMOBIL DIAGNOSTIKASI — 6 OSON BOSQICH',
+                  font=('Segoe UI',15,'bold')).pack(anchor='w',pady=(2,10))
+        ttk.Label(home,text='Model va yilni yuqoridan tanlang. DEMO — o‘rganish uchun; J2534 USB — haqiqiy adapter.',
+                  wraplength=850).pack(anchor='w')
+        actions=ttk.Frame(home)
+        actions.pack(fill='x',pady=10)
+        for label,command in [
+            ("1. AVTOMOBILNI ULASH",self.connect),
+            ("2. XATOLARNI O‘QISH",self.read_dtcs),
+            ("3. NOSOZLIK SABABINI KO‘RISH",self.mechanic_guidance),
+            ("4. TA’MIRDAN OLDIN",lambda:self.capture('before')),
+            ("5. TA’MIRDAN KEYIN",lambda:self.capture('after')),
+            ("6. SOLISHTIRISH",self.mechanic_compare)]:
+            ttk.Button(actions,text=label,command=command).pack(fill='x',pady=3,ipady=5)
+        self.homeview=tk.Text(home,wrap='word',font=('Segoe UI',10),height=13)
+        self.homeview.pack(fill='both',expand=True)
+        ttk.Button(home,text='Ulanish muammosini tekshirish',command=self.mechanic_connection_help).pack(anchor='e',pady=5)
+        self.update_home()
         controls=ttk.Frame(live)
         controls.pack(fill='x')
         ttk.Label(controls,text='Demo yuklama').pack(side='left')
@@ -175,7 +201,10 @@ class GUI:
         if self.mode.get()=='DEMO':
             self.backend=Simulator()
             self.active=True
+            self.codes_read=False
+            self.compared=False
             self.note('DEMO ulandi')
+            self.update_home()
             self.root.after(100,self.tick)
             return
         selected=self.driver.get()
@@ -204,6 +233,8 @@ class GUI:
             except Exception:pass
         self.backend=None
         self.note('Ulanish uzildi')
+        self.codes_read=False
+        self.update_home()
     def tick(self):
         if not self.active or not self.backend:return
         backend=self.backend
@@ -230,6 +261,8 @@ class GUI:
                     self.busy=False
                     self.active=True
                     self.note(msg)
+                    self.codes_read=False
+                    self.update_home()
                     self.root.after(200,self.tick)
                 elif typ=='data':
                     self.busy=False
@@ -248,7 +281,8 @@ class GUI:
                 elif typ=='error':
                     self.busy=False
                     self.note('Xato: '+data)
-                    messagebox.showerror('Diagnostika xatosi',data)
+                    self.homeview.insert('end','\nUlanishda muammo: '+connection_help(data))
+                    messagebox.showerror('Diagnostika xatosi',data+'\n\n'+connection_help(data))
         except queue.Empty:
             pass
         self.root.after(100,self.events)
@@ -294,6 +328,8 @@ class GUI:
         threading.Thread(target=job,daemon=True).start()
     def show_dtcs(self,codes):
         self.last_codes=list(codes)
+        self.codes_read=True
+        self.update_home()
         self.dtcview.delete('1.0','end')
         if not codes:
             self.dtcview.insert('end','Xato topilmadi yoki ECU javob qaytarmadi. Barcha bloklar tekshirildi degani emas.')
@@ -410,6 +446,7 @@ class GUI:
         else:self.after_snapshot=snap
         self.advanced_text(json.dumps(snap,ensure_ascii=False,indent=2))
         self.note(phase+' diagnostika tasviri saqlandi (operativ xotirada)')
+        self.update_home()
     def compare(self):
         if not self.before_snapshot or not self.after_snapshot:
             messagebox.showinfo('Solishtirish','Avval oldingi va keyingi holatni saqlang.')
@@ -417,8 +454,35 @@ class GUI:
         try:
             result=compare_snapshots(self.before_snapshot,self.after_snapshot)
             self.advanced_text(json.dumps(result,ensure_ascii=False,indent=2))
+            self.compared=True
+            self.update_home()
         except ValueError as exc:
             messagebox.showerror('Solishtirish xatosi',str(exc))
+    def update_home(self):
+        if not hasattr(self,'homeview'):return
+        txt=format_workflow(connected=self.active,codes_read=self.codes_read,
+                            before=self.before_snapshot is not None,
+                            after=self.after_snapshot is not None,compared=self.compared,
+                            demo=self.mode.get()=='DEMO')
+        self.homeview.delete('1.0','end')
+        self.homeview.insert('end',txt)
+    def mechanic_guidance(self):
+        if not self.last_codes and not self.manual_code.get().strip():
+            messagebox.showinfo('Usta yordamchisi',
+                'Avval xatolarni o‘qing yoki Nosozlikni bartaraf etish bo‘limida DTC kodini kiriting.')
+            return
+        self.troubleshoot()
+        self.tabs.select(4)
+    def mechanic_compare(self):
+        self.compare()
+        self.tabs.select(5)
+    def mechanic_connection_help(self):
+        report=check_environment()
+        helptext=connection_help('DLL' if not report['scanmatik_detected'] else '')
+        self.homeview.insert('end','\n\nULANISHNI TEKSHIRISH:\n'+helptext+
+            '\nAdapter ro‘yxatda: '+('Ha' if report['scanmatik_detected'] else 'Yo‘q')+
+            '\nJarayon arxitekturasi: '+str(report['process_bits'])+'-bit')
+        self.homeview.see('end')
     def export(self):
         if not self.log:
             messagebox.showinfo('CSV','Hali yozuv yo‘q')
