@@ -145,7 +145,10 @@ class J2534OBD:
                 continue
             content = bytes(rx.Data[4:rx.DataSize])
             if content and content[0] == mode+0x40 and (pid is None or len(content)>1 and content[1] == pid):
-                return content[1 if pid is None else 2:]
+                # Mode 03: response 43 <number_of_DTCs> <DTC bytes...>.
+                # Skip the count before decoding two-byte trouble codes.
+                # Mode 01: response 41 <PID> <PID data...>.
+                return content[2:] if mode == 3 else content[2:]
         return None
     def read(self):
         result = {}
