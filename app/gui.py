@@ -288,12 +288,15 @@ class GUI(VinWorkflowMixin):
                         variable=self.repair_authorized).pack(side="left",padx=10)
         vinactions=ttk.Frame(vinframe)
         vinactions.pack(fill="x",padx=7,pady=5)
-        for label,command in (
+        for i,(label,command) in enumerate((
             ("1. VINni avtomobildan o‘qish",self.read_vin_to_workflow),
             ("2. VINlarni solishtirish",self.compare_vin_ui),
-            ("3. VIN bo‘yicha OEM ish varaqasi",self.make_vin_job_ui),
-            ("4. VIN ish varaqasini saqlash",self.save_vin_job_ui)):
-            ttk.Button(vinactions,text=label,command=command).pack(side="left",padx=3)
+            ("3. OEM ish varaqasi",self.make_vin_job_ui),
+            ("4. Ish varaqasini saqlash",self.save_vin_job_ui))):
+            ttk.Button(vinactions,text=label,command=command).grid(
+                row=i//2,column=i%2,sticky="ew",padx=3,pady=3)
+        vinactions.columnconfigure(0,weight=1)
+        vinactions.columnconfigure(1,weight=1)
         ttk.Label(repair,text="VINga mos proshivka tanlash va yozish faqat rasmiy OEM "
                   "vositasi orqali bajariladi; bu dastur yozmaydi.",
                   wraplength=850).pack(anchor="w",padx=8,pady=4)
