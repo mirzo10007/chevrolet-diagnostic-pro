@@ -14,13 +14,14 @@ from .selftest import check_environment
 from .customers import add_visit,list_visits
 from .software_diagnostics import inspect_software
 from .software_repair import create_repair_plan, check_oem_handoff, format_repair_plan
+from .vin_gui import VinWorkflowMixin
 from .technician import format_workflow,guidance_text,connection_help
 import json
 
-class GUI:
+class GUI(VinWorkflowMixin):
     def __init__(self,root):
         self.root=root
-        root.title('Chevrolet Diagnostic Pro — Usta rejimi — OFFLINE v0.7')
+        root.title('Chevrolet Diagnostic Pro — Usta rejimi — OFFLINE v0.8')
         root.minsize(910,630)
         root.geometry('1000x710')
         self.backend=None
@@ -188,6 +189,10 @@ class GUI:
         self.repair_oem_vin=tk.StringVar()
         self.repair_oem_ref=tk.StringVar()
         self.repair_note=tk.StringVar()
+        self.repair_obd_vin=tk.StringVar()
+        self.repair_target_cal=tk.StringVar()
+        self.repair_authorized=tk.BooleanVar(value=False)
+        self.vin_job=None
         inputs=ttk.Frame(repair)
         inputs.pack(fill="x",pady=2)
         for i,(label,var,width,values) in enumerate((
@@ -207,15 +212,46 @@ class GUI:
         oemrow=ttk.Frame(repair)
         oemrow.pack(fill="x",pady=6)
         for i,(label,var,width) in enumerate((
-             ("Avtomobil VIN",self.vin,19),
-             ("OEMda tasdiqlangan VIN",self.repair_oem_vin,19),
              ("OEM byulleten raqami",self.repair_oem_ref,22),
-             ("Usta izohi",self.repair_note,19))):
+             ("Usta izohi",self.repair_note,25))):
             cell=ttk.Frame(oemrow)
             cell.grid(row=0,column=i,padx=4,sticky="ew")
             ttk.Label(cell,text=label).pack(anchor="w")
             ttk.Entry(cell,textvariable=var,width=width).pack(fill="x")
             oemrow.columnconfigure(i,weight=1)
+        # VIN sources are intentionally distinct. The physical VIN is never
+        # populated from an OBD response, and the OEM selected VIN is manual.
+        vinframe=ttk.LabelFrame(repair,text="VINni o‘qish va VIN bo‘yicha OEM dasturlashga tayyorlash")
+        vinframe.pack(fill="x",pady=5)
+        vininputs=ttk.Frame(vinframe)
+        vininputs.pack(fill="x",padx=6,pady=4)
+        for i,(label,var,is_readonly) in enumerate((
+             ("Kuzovdagi VIN (ustaning o‘zi)",self.vin,False),
+             ("OBD Mode 09 VIN (avtomatik)",self.repair_obd_vin,True),
+             ("OEM dasturida tanlangan VIN",self.repair_oem_vin,False))):
+            cell=ttk.Frame(vininputs)
+            cell.grid(row=0,column=i,sticky="ew",padx=4)
+            ttk.Label(cell,text=label).pack(anchor="w")
+            ttk.Entry(cell,textvariable=var,width=25,
+                      state="readonly" if is_readonly else "normal").pack(fill="x")
+            vininputs.columnconfigure(i,weight=1)
+        vinmeta=ttk.Frame(vinframe)
+        vinmeta.pack(fill="x",padx=8,pady=4)
+        ttk.Label(vinmeta,text="OEM maqsad kalibrovkasi").pack(side="left")
+        ttk.Entry(vinmeta,textvariable=self.repair_target_cal,width=24).pack(side="left",padx=6)
+        ttk.Checkbutton(vinmeta,text="Egasi yoki vakolatli servis ruxsati bor (usta tasdig‘i)",
+                        variable=self.repair_authorized).pack(side="left",padx=10)
+        vinactions=ttk.Frame(vinframe)
+        vinactions.pack(fill="x",padx=7,pady=5)
+        for label,command in (
+            ("1. VINni avtomobildan o‘qish",self.read_vin_to_workflow),
+            ("2. VINlarni solishtirish",self.compare_vin_ui),
+            ("3. VIN bo‘yicha OEM ish varaqasi",self.make_vin_job_ui),
+            ("4. VIN ish varaqasini saqlash",self.save_vin_job_ui)):
+            ttk.Button(vinactions,text=label,command=command).pack(side="left",padx=3)
+        ttk.Label(repair,text="VINga mos proshivka tanlash va yozish faqat rasmiy OEM "
+                  "vositasi orqali bajariladi; bu dastur yozmaydi.",
+                  wraplength=850).pack(anchor="w",padx=8,pady=4)
         ttk.Label(repair,text="Quyidagi bandlar ustaning qo‘lda belgilagan ma’lumoti; "
                   "dastur ularni avtomatik tasdiqlamaydi.",
                   wraplength=850).pack(anchor="w")
@@ -280,6 +316,7 @@ class GUI:
         self.history.see('end')
     def connect(self):
         if self.active or self.busy: return
+        self.reset_vin_session()
         if self.mode.get()=='DEMO':
             self.backend=Simulator()
             self.active=True
@@ -314,6 +351,7 @@ class GUI:
             try:self.backend.close()
             except Exception:pass
         self.backend=None
+        self.reset_vin_session()
         self.note('Ulanish uzildi')
         self.codes_read=False
         self.update_home()
@@ -351,8 +389,13 @@ class GUI:
                     if self.active:self.values(data)
                 elif typ=='identity':
                     self.busy=False
-                    self.last_identity=dict(data)
-                    self.advanced_text('VIN / ECU calibration (tekshirilmagan)\\n'+json.dumps(data,ensure_ascii=False,indent=2))
+                    origin,identity=data
+                    if self.active and self.backend is origin and not isinstance(origin,Simulator):
+                        self.vin_identity_received(identity)
+                        self.advanced_text('VIN / ECU calibration (tekshirilmagan)\\n'
+                                           +json.dumps(identity,ensure_ascii=False,indent=2))
+                    else:
+                        self.note('Eski ulanishdan kelgan VIN javobi e’tiborga olinmadi')
                 elif typ=='advanced':
                     self.busy=False
                     title,result=data
@@ -507,7 +550,7 @@ class GUI:
         self.busy=True
         backend=self.backend
         def worker():
-            try:self.q.put(('identity',backend.identity()))
+            try:self.q.put(('identity',(backend,backend.identity())))
             except Exception as exc:self.q.put(('error',str(exc)))
         threading.Thread(target=worker,daemon=True).start()
     def software_check(self):
