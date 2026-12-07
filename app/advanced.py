@@ -77,14 +77,30 @@ def summarize_series(samples, keys=("rpm","coolant","map","stft")):
     return out
 
 def decode_vin_payload(data):
-    """OBD-II Mode 09 PID 02: data can include a leading item count byte."""
-    raw=bytes(data or b"")
-    if raw and raw[0] <= 4 and len(raw)>17:
-        raw=raw[1:]
-    txt=raw.decode("ascii","ignore").strip("\x00 ")
-    if len(txt)==17 and txt.isalnum() and not set(txt)&set("IOQ"):
-        return txt
-    return None
+    """Extract an SAE Mode 09 VIN, allowing an item index prefix.
+
+    ISO15765/J2534 commonly assembles Mode 09 payloads: an item counter
+    (one or two bytes) followed by a 17-byte ASCII VIN. Some ECUs return
+    just the VIN. Avoid accepting arbitrary alphanumeric strings.
+    """
+    import re
+    raw = bytes(data or b"")
+    if len(raw) < 17 or len(raw) > 48:
+        return None
+    candidates = []
+    for i in range(min(4, len(raw) - 16)):
+        if i > 0 and any(byte > 4 for byte in raw[:i]):
+            continue
+        chunk = raw[i:i+17]
+        try:
+            vin = chunk.decode("ascii").upper()
+        except UnicodeDecodeError:
+            continue
+        if re.fullmatch(r"[A-HJ-NPR-Z0-9]{17}", vin):
+            candidates.append(vin)
+    unique = list(dict.fromkeys(candidates))
+    return unique[0] if len(unique) == 1 else None
+
 
 def system_capabilities():
     return {
