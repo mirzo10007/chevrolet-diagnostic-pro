@@ -16,14 +16,21 @@ from .software_diagnostics import inspect_software
 from .software_repair import create_repair_plan, check_oem_handoff, format_repair_plan
 from .vin_gui import VinWorkflowMixin
 from .technician import format_workflow,guidance_text,connection_help
+from .ui_theme import DesktopTheme, NAVIGATION
+from .ui_scroll import ScrollablePage
 import json
 
 class GUI(VinWorkflowMixin):
     def __init__(self,root):
         self.root=root
-        root.title('Chevrolet Diagnostic Pro — Usta rejimi — OFFLINE v0.8')
-        root.minsize(910,630)
-        root.geometry('1000x710')
+        root.title('Chevrolet Diagnostic Pro — Usta rejimi — OFFLINE v0.9')
+        root.minsize(1020,700)
+        root.geometry('1280x840')
+        self.theme=DesktopTheme(root)
+        self.theme_button_text=tk.StringVar(value='Kunduzgi ko‘rinish')
+        self.car_summary=tk.StringVar(value='Cobalt / 2020')
+        self.connection_summary=tk.StringVar(value='Ulanmagan')
+        self.codes_summary=tk.StringVar(value='Hali o‘qilmadi')
         self.backend=None
         self.active=False
         self.busy=False
@@ -59,28 +66,41 @@ class GUI(VinWorkflowMixin):
         self.root.after(100,self.events)
         root.protocol('WM_DELETE_WINDOW',self.close)
     def build(self):
-        frame=ttk.Frame(self.root,padding=12)
-        frame.pack(fill='both',expand=True)
-        ttk.Label(frame,text='CHEVROLET DIAGNOSTIC PRO',font=('Segoe UI',18,'bold')).pack(anchor='w')
-        ttk.Label(frame,text='Offline | Read-only OBD-II | ECU yozish va avtozavod faollashtirish YO‘Q').pack(anchor='w',pady=(0,12))
-        top=ttk.Frame(frame)
+        shell=ttk.Frame(self.root,style='Shell.TFrame')
+        shell.pack(fill='both',expand=True)
+        self.sidebar=ttk.Frame(shell,style='Sidebar.TFrame',width=215)
+        self.sidebar.pack(side='left',fill='y')
+        self.sidebar.pack_propagate(False)
+        frame=ttk.Frame(shell,style='Shell.TFrame',padding=(16,12))
+        frame.pack(side='left',fill='both',expand=True)
+        header=ttk.Frame(frame,style='Header.TFrame',padding=(15,9))
+        header.pack(fill='x',pady=(0,10))
+        identity=ttk.Frame(header,style='Header.TFrame')
+        identity.pack(side='left',fill='x',expand=True)
+        ttk.Label(identity,text='CHEVROLET DIAGNOSTIC PRO',
+                  style='HeaderTitle.TLabel').pack(anchor='w')
+        ttk.Label(identity,text='USTA BOSHQARUV PANELI  /  OFFLINE  /  FAҚAT O‘QISH',
+                  style='HeaderHint.TLabel').pack(anchor='w')
+        ttk.Button(header,textvariable=self.theme_button_text,
+                   command=self.toggle_theme).pack(side='right',padx=3,pady=6)
+        top=ttk.Frame(frame,style='Panel.TFrame',padding=(11,10))
         top.pack(fill='x')
         for label,var,choices,width in [
             ('Model',self.model,MODELS,12),
             ('Yil',self.year,[str(i) for i in range(2013,2027)],7),
             ('Rejim',self.mode,['DEMO','J2534 USB'],12)]:
-            ttk.Label(top,text=label).pack(side='left',padx=3)
+            ttk.Label(top,text=label,style='HeaderHint.TLabel').pack(side='left',padx=3)
             ttk.Combobox(top,textvariable=var,values=choices,width=width,state='readonly').pack(side='left',padx=5)
-        ttk.Button(top,text='Ulash',command=self.connect).pack(side='left',padx=5)
+        ttk.Button(top,text='Ulash',style='Primary.TButton',command=self.connect).pack(side='left',padx=5)
         ttk.Button(top,text='Uzish',command=self.disconnect).pack(side='left',padx=5)
         ttk.Button(top,text='CSV',command=self.export).pack(side='right')
-        drv=ttk.Frame(frame)
-        drv.pack(fill='x',pady=8)
-        ttk.Label(drv,text='J2534 DLL').pack(side='left')
-        self.drivers=ttk.Combobox(drv,textvariable=self.driver,state='readonly',width=73)
+        drv=ttk.Frame(frame,padding=(8,5))
+        drv.pack(fill='x',pady=(3,6))
+        ttk.Label(drv,text='J2534 drayver',style='Subtle.TLabel').pack(side='left')
+        self.drivers=ttk.Combobox(drv,textvariable=self.driver,state='readonly',width=60)
         self.drivers.pack(side='left',fill='x',expand=True,padx=8)
         ttk.Button(drv,text='Yangilash',command=self.refresh).pack(side='left')
-        tabs=ttk.Notebook(frame)
+        tabs=ttk.Notebook(frame,style='Sidebar.TNotebook')
         tabs.pack(fill='both',expand=True)
         live=ttk.Frame(tabs,padding=10)
         dtc=ttk.Frame(tabs,padding=10)
@@ -96,9 +116,12 @@ class GUI(VinWorkflowMixin):
         tabs.add(guide,text='Nosozlikni bartaraf etish')
         advanced=ttk.Frame(tabs,padding=10)
         tabs.add(advanced,text='Kengaytirilgan tekshiruv')
-        repair=ttk.Frame(tabs,padding=12)
-        tabs.add(repair,text='Dasturiy ta’mir')
-        self.repair_tab=repair
+        repairpage=ttk.Frame(tabs)
+        tabs.add(repairpage,text='Dasturiy ta’mir')
+        self.repair_tab=repairpage
+        self.repair_scroller=ScrollablePage(repairpage)
+        self.repair_scroller.pack(fill='both',expand=True)
+        repair=self.repair_scroller.inner
         self.tabs=tabs
         self.home_tab=home
         ttk.Label(home,text='AVTOMOBIL DIAGNOSTIKASI — 6 OSON BOSQICH',
