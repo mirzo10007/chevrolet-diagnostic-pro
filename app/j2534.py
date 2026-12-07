@@ -187,12 +187,17 @@ class J2534OBD:
         from .advanced import decode_vin_payload
         vraw=self.query(9,0x02,timeout=2.5)
         craw=self.query(9,0x04,timeout=2.5)
+        decoded = decode_vin_payload(vraw)
         return {
-            "vin": decode_vin_payload(vraw),
-            "vin_status":"no_response" if vraw is None else "unverified_decode",
+            "vin": decoded,
+            "vin_status": ("no_response" if vraw is None else
+                           "invalid_or_incomplete_response" if decoded is None else
+                           "obd_mode09_read_unverified"),
+            "vin_source": "read_only_obd_mode09_pid02",
             "calibration_raw_hex":None if craw is None else craw.hex(),
             "calibration_status":"no_response" if craw is None else "raw_unverified",
-            "notice":"VIN va calibration ID javoblari ISO-TP/ECU variantiga qarab qo‘shimcha tekshiruv talab qiladi; BCM/TCM identifikatsiyasi emas."
+            "notice":"OBD Mode 09 VIN hujjatdagi VIN yoki boshqa ECU identifikatsiyasi emas. "
+                     "Kuzovdagi VIN bilan mustaqil solishtiring. Kalibrovka baytlari hali tasdiqlanmagan."
         }
     def read(self):
         result = {}
