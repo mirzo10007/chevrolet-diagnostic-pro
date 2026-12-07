@@ -28,7 +28,7 @@ def guidance_text(codes, readings=None, model="", year=None):
         parts.append(format_report(result))
     return ("Ustaga yordam: bu avtomatik tashxis emas.\n"
             "Kuzatish va taxminni o'lchov bilan tasdiqlang.\n\n"
-            + "\n\n"+"-"*45+"\n\n".join(parts))
+            + ("\n\n"+"-"*45+"\n\n").join(parts))
 
 def connection_help(message):
     msg=(message or "").lower()
