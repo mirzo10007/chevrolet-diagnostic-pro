@@ -141,15 +141,20 @@ class GUI(VinWorkflowMixin):
             ttk.Label(card,textvariable=value,style='CardValue.TLabel').pack(anchor='w',pady=(4,0))
         actions=ttk.Frame(home)
         actions.pack(fill='x',pady=(8,8))
-        for label,command in [
-            ("1. AVTOMOBILNI ULASH",self.connect),
-            ("2. XATOLARNI O‘QISH",self.read_dtcs),
-            ("3. NOSOZLIK SABABINI KO‘RISH",self.mechanic_guidance),
-            ("4. TA’MIRDAN OLDIN",lambda:self.capture('before')),
-            ("5. TA’MIRDAN KEYIN",lambda:self.capture('after')),
-            ("6. SOLISHTIRISH",self.mechanic_compare),
-            ("ECU DASTURIY XATOSINI TUZATISH REJASI",self.open_repair)]:
-            ttk.Button(actions,text=label,command=command).pack(fill='x',pady=3,ipady=5)
+        items=[
+            ("01  Avtomobilni ulash",self.connect),
+            ("02  Xato kodlarini o‘qish",self.read_dtcs),
+            ("03  Nosozlik sababini ko‘rish",self.mechanic_guidance),
+            ("04  Ta’mirdan avval saqlash",lambda:self.capture('before')),
+            ("05  Ta’mirdan keyin saqlash",lambda:self.capture('after')),
+            ("06  Natijalarni solishtirish",self.mechanic_compare),
+            ("VIN / ECU dasturiy ta’mir rejasi",self.open_repair)]
+        for i,(label,command) in enumerate(items):
+            ttk.Button(actions,text=label,command=command,
+                       style='Primary.TButton' if i==0 else 'TButton').grid(
+                row=i//2,column=i%2,sticky='ew',padx=(0,8),pady=3)
+        actions.columnconfigure(0,weight=1)
+        actions.columnconfigure(1,weight=1)
         self.homeview=tk.Text(home,wrap='word',font=('Segoe UI',10),height=8)
         self.homeview.pack(fill='both',expand=True)
         ttk.Button(home,text='Ulanish muammosini tekshirish',command=self.mechanic_connection_help).pack(anchor='e',pady=5)
