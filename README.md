@@ -17,6 +17,7 @@ Mustaqil Windows diagnostika dasturi: Chevrolet Cobalt, Gentra, Spark, Lacetti, 
 | Mijoz, avtomobil, tashrif, kilometr, VIN, davlat raqami | Lokal SQLite baza |
 | Driver/OS/32-64-bit self-test | Tayyor; transport sinovi emas |
 | CSV sensor jurnali | Tayyor |
+| Offline dasturiy xato tahlili | P0601/P0602/P0606/P0630 va U-kodlar bo‘yicha konservativ yo‘riqnomalar; qayta proshivka yo‘q |
 | ECU yozish / xatoni o‘chirish / AutoStart faollashtirish | **Mavjud emas** |
 
 ## Ishlash tartibi
@@ -27,6 +28,10 @@ Mustaqil Windows diagnostika dasturi: Chevrolet Cobalt, Gentra, Spark, Lacetti, 
 5. USB/J2534 orqali ulanganidan keyin standard emission OBD parametrlarini o‘qing.
 6. DTC ni tekshirish yo‘riqnomasi bilan tahlil qiling; alohida mexanik/elektr o‘lchovlari bilan tasdiqlang.
 7. Ta’mirdan avvalgi va keyingi snapshotlarni solishtiring, servis tarixini saqlang.
+
+## Dasturiy nosozliklarni tekshirish
+
+**Kengaytirilgan tekshiruv → Dasturiy xato tahlili**: dastur mahalliy qoidalar asosida ECU xotira, kalibrovka yoki kommunikatsiya bilan bog‘liq ehtimoliy muammolarni ko‘rsatadi; original OEM proshivka va calibration verification bazasiga ulanmagan, shuning uchun ECU dasturi buzilganini yoki yangilash zarurligini tasdiqlamaydi. Dasturda BCM/ECM/TCM yozish, flashing, VIN programming, immobilayzerni chetlab o‘tish, adaptation reset mavjud emas. Noaniq kalibrovkani avtomatik o‘zgartirmang.
 
 ## Muhim cheklov
 Ayni paytda ishlab chiqaruvchi GM moduliga xos UDS/KWP va BCM/TCM/ABS/SRS protokollari, xavfsizlik access va kalibrovka ma’lumotlari to‘liq tasdiqlanmagan. Standart OBD javobi barcha ECU topildi degani emas. Freeze Frame, Mode 07/0A va Mode 09 J2534 yo‘li real qurilmada sinovdan o'tmaguncha eksperimental hisoblanadi. Offline AI deb atalgan modul hozir qoidalarga asoslangan ekspert yordamchi, neyron model emas. Xatolarni o‘chirish yoki avtomatik ta’mirlash mavjud emas.
