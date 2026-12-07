@@ -207,9 +207,10 @@ class GUI:
         oemrow=ttk.Frame(repair)
         oemrow.pack(fill="x",pady=6)
         for i,(label,var,width) in enumerate((
-             ("OEMda tasdiqlangan VIN",self.repair_oem_vin,21),
-             ("OEM byulleten/protsedura raqami",self.repair_oem_ref,25),
-             ("Usta izohi",self.repair_note,25))):
+             ("Avtomobil VIN",self.vin,19),
+             ("OEMda tasdiqlangan VIN",self.repair_oem_vin,19),
+             ("OEM byulleten raqami",self.repair_oem_ref,22),
+             ("Usta izohi",self.repair_note,19))):
             cell=ttk.Frame(oemrow)
             cell.grid(row=0,column=i,padx=4,sticky="ew")
             ttk.Label(cell,text=label).pack(anchor="w")
@@ -243,11 +244,11 @@ class GUI:
             ttk.Button(buttons_repair,text=label,command=command).pack(side="left",padx=4)
         self.repair_view=tk.Text(repair,wrap="word",height=14,font=("Segoe UI",10))
         self.repair_view.pack(fill="both",expand=True,pady=5)
-        self.repair_view.insert("end","1. DTC kodlari va ECU identifikatorlarini kiriting.\\n"
-                                "2. Tuzatish rejasini oling.\\n"
-                                "3. OEM mosligi va quvvat shartlarini tekshiring.\\n"
-                                "4. Zarur bo‘lsa rasmiy OEM vositasida vakolatli usta ishlaydi.\\n"
-                                "5. Dastur oldin/keyin natijalarni solishtiradi.\\n"
+        self.repair_view.insert("end","1. DTC kodlari va ECU identifikatorlarini kiriting.\n"
+                                "2. Tuzatish rejasini oling.\n"
+                                "3. OEM mosligi va quvvat shartlarini tekshiring.\n"
+                                "4. Zarur bo‘lsa rasmiy OEM vositasida vakolatli usta ishlaydi.\n"
+                                "5. Dastur oldin/keyin natijalarni solishtiradi.\n"
                                 "PROSHIVKA YOZISH FUNKSIYASI MAVJUD EMAS.")
         visitbar=ttk.Frame(history)
         visitbar.pack(fill='x',pady=4)
