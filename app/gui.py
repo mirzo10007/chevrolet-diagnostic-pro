@@ -348,6 +348,43 @@ class GUI(VinWorkflowMixin):
         self.theme.register_canvas(self.graph)
         self.theme.register_canvas(self.repair_scroller.canvas,role='page')
         self.install_navigation()
+    def install_navigation(self):
+        pane=self.sidebar
+        title=ttk.Frame(pane,style='Sidebar.TFrame',padding=(15,16))
+        title.pack(fill='x',pady=(5,10))
+        ttk.Label(title,text='CDP / PRO',style='Brand.TLabel').pack(anchor='w')
+        ttk.Label(title,text='DIAGNOSTIKA  ·  v0.9',style='SidebarHint.TLabel').pack(anchor='w')
+        ttk.Label(pane,text='BO‘LIMLAR',style='SidebarHint.TLabel').pack(
+            anchor='w',padx=18,pady=(8,8))
+        self.nav_buttons={}
+        for label,index in NAVIGATION:
+            button=ttk.Button(pane,text='  '+label,style='Nav.TButton',
+                              command=lambda page=index:self.tabs.select(page))
+            button.pack(fill='x',padx=9,pady=2)
+            self.nav_buttons[index]=button
+        ttk.Separator(pane).pack(fill='x',padx=14,pady=(18,12))
+        ttk.Label(pane,text='SCANMATIK 2 PRO',style='SidebarHint.TLabel').pack(
+            anchor='w',padx=18,pady=(2,3))
+        ttk.Label(pane,text='USB / J2534 / DEMO',style='SidebarHint.TLabel').pack(
+            anchor='w',padx=18)
+        ttk.Label(pane,text='ECU ga yozish mavjud emas',style='SidebarHint.TLabel').pack(
+            anchor='w',padx=18,pady=(4,0))
+        self.tabs.bind('<<NotebookTabChanged>>',self.sync_navigation)
+        self.sync_navigation()
+
+    def sync_navigation(self,_event=None):
+        try:
+            selected=self.tabs.index(self.tabs.select())
+        except Exception:
+            selected=0
+        for index,button in getattr(self,'nav_buttons',{}).items():
+            button.configure(style='NavSelected.TButton' if index==selected else 'Nav.TButton')
+
+    def toggle_theme(self):
+        mode=self.theme.toggle()
+        self.theme_button_text.set('Tungi ko‘rinish' if mode=='light' else 'Kunduzgi ko‘rinish')
+        self.sync_navigation()
+
     def refresh(self):
         try:
             self.detected=registered_drivers()
