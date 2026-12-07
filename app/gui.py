@@ -635,7 +635,8 @@ class GUI(VinWorkflowMixin):
         self.handoff=check_oem_handoff(
             self.repair_plan,state,
             reference_vin=self.repair_oem_vin.get(),
-            oem_reference=self.repair_oem_ref.get())
+            oem_reference=self.repair_oem_ref.get(),
+            scanned_vin=self.repair_obd_vin.get())
         self.repair_view.delete("1.0","end")
         self.repair_view.insert("end",format_repair_plan(self.repair_plan,self.handoff))
         self.note("OEM tayyorgarlik tekshirildi: faqat ma’lumot, yozish bloklangan")
