@@ -337,7 +337,17 @@ class GUI(VinWorkflowMixin):
         ttk.Button(visitbuttons,text='Tashriflar tarixi',command=self.show_customers).pack(side='left',padx=4)
         self.history=tk.Text(history,height=20)
         self.history.pack(fill='both',expand=True)
-        ttk.Label(frame,textvariable=self.status,relief='sunken',padding=7).pack(fill='x',pady=5)
+        statusbar=ttk.Frame(frame,style='Panel.TFrame',padding=(13,9))
+        statusbar.pack(fill='x',pady=(8,0))
+        ttk.Label(statusbar,textvariable=self.status,style='Status.TLabel').pack(side='left',fill='x',expand=True)
+        ttk.Label(statusbar,text='● OFFLINE  ·  Read-only',
+                  style='Status.TLabel').pack(side='right')
+        for widget in (self.homeview,self.dtcview,self.guideview,
+                       self.advancedview,self.repair_view,self.history):
+            self.theme.register_text(widget)
+        self.theme.register_canvas(self.graph)
+        self.theme.register_canvas(self.repair_scroller.canvas,role='page')
+        self.install_navigation()
     def refresh(self):
         try:
             self.detected=registered_drivers()
