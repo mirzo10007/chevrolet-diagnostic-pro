@@ -1,6 +1,7 @@
 """SQLite history in the local user's application data directory."""
 import os
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from datetime import datetime
 
@@ -14,7 +15,7 @@ def data_dir():
 def init_db(path=None):
     db=Path(path) if path else data_dir()/'service.sqlite3'
     db.parent.mkdir(parents=True,exist_ok=True)
-    with sqlite3.connect(db) as con:
+    with closing(sqlite3.connect(db)) as con, con:
         con.execute('''CREATE TABLE IF NOT EXISTS sessions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             ts TEXT NOT NULL, model TEXT NOT NULL, year INTEGER NOT NULL,
@@ -29,7 +30,7 @@ def record_session(model,year,mode,dtcs,vin='',note='',path=None):
     if vin and (len(vin)!=17 or any(c in 'IOQ' or not c.isalnum() for c in vin)):
         raise ValueError('VIN 17 ta belgi bo‘lishi kerak, I/O/Q kiritilmaydi')
     db=init_db(path)
-    with sqlite3.connect(db) as con:
+    with closing(sqlite3.connect(db)) as con, con:
         con.execute('INSERT INTO sessions(ts,model,year,vin,mode,dtcs,note) VALUES(?,?,?,?,?,?,?)',
                     (datetime.now().isoformat(timespec='seconds'),model,int(year),vin,mode,
                     ','.join(dtcs),note))
@@ -37,6 +38,6 @@ def record_session(model,year,mode,dtcs,vin='',note='',path=None):
 
 def get_sessions(limit=100,path=None):
     db=init_db(path)
-    with sqlite3.connect(db) as con:
+    with closing(sqlite3.connect(db)) as con, con:
         return con.execute('SELECT ts,model,year,vin,mode,dtcs,note FROM sessions ORDER BY id DESC LIMIT ?',
             (max(1,min(int(limit),1000)),)).fetchall()
