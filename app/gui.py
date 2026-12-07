@@ -670,6 +670,13 @@ class GUI(VinWorkflowMixin):
         except ValueError as exc:
             messagebox.showerror('Solishtirish xatosi',str(exc))
     def update_home(self):
+        self.car_summary.set(self.model.get()+'  /  '+self.year.get())
+        self.connection_summary.set(
+            ('DEMO · Simulyator' if isinstance(self.backend,Simulator) else
+             'J2534 USB · Ulangan') if self.active else 'Ulanmagan')
+        self.codes_summary.set(
+            (str(len(self.last_codes))+' ta xato kodi' if self.last_codes else
+             'Kod topilmadi yoki javob yo‘q') if self.codes_read else 'Hali o‘qilmadi')
         if not hasattr(self,'homeview'):return
         txt=format_workflow(connected=self.active,codes_read=self.codes_read,
                             before=self.before_snapshot is not None,
