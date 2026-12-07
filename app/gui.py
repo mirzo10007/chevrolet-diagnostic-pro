@@ -393,7 +393,9 @@ class GUI:
             except Exception as exc:self.q.put(('error',str(exc)))
         threading.Thread(target=worker,daemon=True).start()
     def software_check(self):
-        report=inspect_software(self.last_codes,self.last_identity)
+        typed=self.manual_code.get().strip().upper()
+        codes=[typed] if typed else self.last_codes
+        report=inspect_software(codes,self.last_identity)
         self.advanced_text('Offline dasturiy nosozliklar tahlili (read-only)\\n'
                            +json.dumps(report,ensure_ascii=False,indent=2))
         self.note('Dasturiy xatolarni tekshirish yo‘riqnomasi tayyor')
