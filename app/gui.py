@@ -204,15 +204,21 @@ class GUI(VinWorkflowMixin):
         self.guideview=tk.Text(guide,wrap='word',height=20)
         self.guideview.pack(fill='both',expand=True)
         buttons=ttk.Frame(advanced)
-        buttons.pack(fill='x')
-        ttk.Button(buttons,text='Barcha bloklar holati',command=self.scan_all).pack(side='left',padx=4)
-        ttk.Button(buttons,text='Adapter o‘zini tekshirish',command=self.self_check).pack(side='left',padx=4)
-        ttk.Button(buttons,text='Oldingi holatni saqlash',command=lambda:self.capture('before')).pack(side='left',padx=4)
-        ttk.Button(buttons,text='Keyingi holatni saqlash',command=lambda:self.capture('after')).pack(side='left',padx=4)
-        ttk.Button(buttons,text='Solishtirish',command=self.compare).pack(side='left',padx=4)
-        ttk.Button(buttons,text='Freeze Frame / DTC status',command=self.freeze_status).pack(side='left',padx=4)
-        ttk.Button(buttons,text='VIN / Calibration',command=self.read_identity).pack(side='left',padx=4)
-        ttk.Button(buttons,text='Dasturiy xato tahlili',command=self.software_check).pack(side='left',padx=4)
+        buttons.pack(fill='x',pady=(2,10))
+        extra_actions=[
+            ('Bloklar holati',self.scan_all),
+            ('Adapter sinovi',self.self_check),
+            ('Ta’mirdan avval',lambda:self.capture('before')),
+            ('Ta’mirdan keyin',lambda:self.capture('after')),
+            ('Solishtirish',self.compare),
+            ('Freeze Frame / DTC',self.freeze_status),
+            ('VIN / Calibration',self.read_identity),
+            ('Dasturiy xato tahlili',self.software_check)]
+        for i,(caption,callback) in enumerate(extra_actions):
+            ttk.Button(buttons,text=caption,command=callback).grid(
+                row=i//4,column=i%4,sticky='ew',padx=3,pady=3)
+        for i in range(4):
+            buttons.columnconfigure(i,weight=1)
         self.advancedview=tk.Text(advanced,wrap='word',height=25)
         self.advancedview.pack(fill='both',expand=True,pady=8)
         # Technician-directed software repair workflow. NO ECU writes.
