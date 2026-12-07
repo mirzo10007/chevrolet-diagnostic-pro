@@ -1,4 +1,4 @@
-# Chevrolet Diagnostic Pro — Offline v0.5 (experimental)
+# Chevrolet Diagnostic Pro — Offline v0.8 (experimental)
 
 Mustaqil Windows diagnostika dasturi: Chevrolet Cobalt, Gentra, Spark, Lacetti, Scanmatik 2 Pro (J2534), DEMO.
 
@@ -18,6 +18,7 @@ Mustaqil Windows diagnostika dasturi: Chevrolet Cobalt, Gentra, Spark, Lacetti, 
 | Driver/OS/32-64-bit self-test | Tayyor; transport sinovi emas |
 | CSV sensor jurnali | Tayyor |
 | Offline dasturiy xato tahlili | P0601/P0602/P0606/P0630 va U-kodlar bo‘yicha konservativ yo‘riqnomalar; qayta proshivka yo‘q |
+| VIN o'qish / VIN asosida OEM topshiriq | Read-only Mode 09 PID 02, uch VINni solishtirish, JSON ish varaqasi; ECU yozish yo'q |
 | ECU yozish / xatoni o‘chirish / AutoStart faollashtirish | **Mavjud emas** |
 
 ## Usta rejimi — oddiy ishlash
@@ -34,6 +35,26 @@ Bosqichli dasturdan foydalanish uchun xatolarni faqat o‘qish yetarli emas: fiz
 5. USB/J2534 orqali ulanganidan keyin standard emission OBD parametrlarini o‘qing.
 6. DTC ni tekshirish yo‘riqnomasi bilan tahlil qiling; alohida mexanik/elektr o‘lchovlari bilan tasdiqlang.
 7. Ta’mirdan avvalgi va keyingi snapshotlarni solishtiring, servis tarixini saqlang.
+
+## Usta uchun dasturiy tuzatish ish tartibi
+
+**USTA REJIMI → ECU DASTURIY XATOSINI TUZATISH REJASI** yoki **Dasturiy ta’mir**:
+
+- VIN, blok raqami, joriy/maqsad kalibrovka va DTC kodlarini hujjatlashtirish.
+- VIN/ECU/kalibrovka OEM mosligini, quvvat holatini va xavfsiz tiklash tartibini tekshirish.
+- Xato kodi bo'yicha xavfsiz tuzatish rejasi va OEMga beriladigan JSON hisobot tayyorlash.
+- Ta'mirdan oldingi/keyingi sensor va DTC ma'lumotlarini solishtirish.
+
+**VINni avtomatik o'qish va VIN bo'yicha OEM dasturlashga topshiriq (v0.8)**
+
+1. Scanmatik 2 Pro **J2534 USB** rejimida ulansin. **Dasturiy ta’mir → VINni avtomobildan o'qish** tugmasi OBD-II Mode 09 PID 02 orqali VINni o'qishga urinadi. Hamma model/ECUda javob kelishi kafolatlanmaydi; bu javob asosan standart emission ECUdan.
+2. Usta **kuzovdagi haqiqiy VIN**ni mustaqil kiritadi. OEM vositasida tanlangan VIN ham alohida yoziladi; avtomatik nusxalanmaydi.
+3. **VINlarni solishtirish** uchalasini tekshiradi; bittasi bo'sh yoki farqli bo'lsa ish varaqasi bloklanadi.
+4. ECU raqami, joriy kalibrovka, OEM maqsad kalibrovkasi, servis byulleteni va egasi/vakolatli servis tasdig'i kiritiladi.
+5. **VIN bo'yicha OEM ish varaqasi** tuziladi va lokal **JSON** qilib saqlanadi. Bu importi/ishlashi kafolatlangan SPS2 fayli emas — faqat ustaning tekshiriladigan ma'lumotlari.
+6. Haqiqiy VIN/ECU kalibrovka yozuvi dasturda hali **mavjud emas**. Kalibrovka fayli, litsenziya va ishlab chiqaruvchi dasturlash jarayoni rasmiy OEM vositasida alohida tekshiriladi.
+
+VIN mos chiqsa ham avtomatik ECU yozish boshlanmaydi. OBD'dan o'qilgan VIN kuzov identifikatsiyasini mustaqil tasdiqlamaydi. Mavjud Scanmatik J2534 drayveri proshivka fayllarini yoki OEM ruxsatini ta'minlamaydi. Har bir model/yil/bozor uchun dasturlash imkoniyati alohida tekshiriladi.
 
 ## Dasturiy nosozliklarni tekshirish
 
