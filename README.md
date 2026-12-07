@@ -1,4 +1,4 @@
-# Chevrolet Diagnostic Pro — Offline v0.8 (experimental)
+# Chevrolet Diagnostic Pro — Offline v0.9 (experimental)
 
 Mustaqil Windows diagnostika dasturi: Chevrolet Cobalt, Gentra, Spark, Lacetti, Scanmatik 2 Pro (J2534), DEMO.
 
@@ -20,6 +20,20 @@ Mustaqil Windows diagnostika dasturi: Chevrolet Cobalt, Gentra, Spark, Lacetti, 
 | Offline dasturiy xato tahlili | P0601/P0602/P0606/P0630 va U-kodlar bo‘yicha konservativ yo‘riqnomalar; qayta proshivka yo‘q |
 | VIN o'qish / VIN asosida OEM topshiriq | Read-only Mode 09 PID 02, uch VINni solishtirish, JSON ish varaqasi; ECU yozish yo'q |
 | ECU yozish / xatoni o‘chirish / AutoStart faollashtirish | **Mavjud emas** |
+
+## Yangi professional interfeys (v0.9)
+
+Dastur asosiy oynasi ustalar uchun qayta ishlangan (tkinter/ttk; hech qanday onlayn tema yoki yangi paket talab qilmaydi):
+
+- **Qora-ko'k va turkuaz** professional tema, istalgan payt **kunduzgi rejim**ga almashtirish tugmasi.
+- Chap tomonda 8 ta bo'limdan iborat **doimiy navigatsiya**: Bosh sahifa, Jonli sensorlar, DTC, AutoStart mosligi, Mijozlar, Nosozlik tahlili, Kengaytirilgan, VIN/Dasturiy ta'mir.
+- Birinchi sahifada **avtomobil, ulanish va xatolar holati** bo'yicha 3 ta ma'lumot kartasi.
+- Usta uchun oltita diagnostika bosqichi va VIN/ECU tuzatish rejasiga yo'llovchi katta tugmalar.
+- VIN/ECU shakllari uchun **vertikal skroll**; kichik Windows ekranlarida ishchi tugmalar ikki ustunga joylashtirilgan.
+- Standart Windows **Segoe UI** shriftlari, ranglar va sensor grafiklari; Windows x64/x86 build dastlabki testlari.
+- Dizayn ham, demo ham **offline**; yangi font, onlayn ikonka yoki tashqi grafik kutubxona talab etilmaydi.
+
+Usta ko'rsatmalarni bosqichma-bosqich bajaradi. Xatolarni o'qish va diagnostika tushuntirishlari funksional jihatdan avvalgidek read-only; interfeys yangilangani ECU/BCM yozishni faollashtirmaydi. Windows build haqiqiy Scanmatik qurilmasiga ulanishni to'liq tasdiqlamaydi.
 
 ## Usta rejimi — oddiy ishlash
 
