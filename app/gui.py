@@ -472,10 +472,10 @@ class GUI:
                 'Avval xatolarni o‘qing yoki Nosozlikni bartaraf etish bo‘limida DTC kodini kiriting.')
             return
         self.troubleshoot()
-        self.tabs.select(4)
+        self.tabs.select(5)
     def mechanic_compare(self):
         self.compare()
-        self.tabs.select(5)
+        self.tabs.select(6)
     def mechanic_connection_help(self):
         report=check_environment()
         helptext=connection_help('DLL' if not report['scanmatik_detected'] else '')
