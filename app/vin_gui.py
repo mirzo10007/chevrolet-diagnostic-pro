@@ -6,6 +6,7 @@ contains NO flash or VIN-writing commands.
 import json
 from tkinter import filedialog, messagebox
 from .vin_programming import compare_vins, make_vin_programming_job, format_vin_job
+from .core import Simulator
 
 class VinWorkflowMixin:
     def reset_vin_session(self):
@@ -15,6 +16,12 @@ class VinWorkflowMixin:
             self.repair_obd_vin.set("")
         self.vin_job = None
         self.handoff = None
+        for name in ("repair_authorized",):
+            if hasattr(self,name):
+                getattr(self,name).set(False)
+        for name in ("repair_oem_vin","repair_target_cal"):
+            if hasattr(self,name):
+                getattr(self,name).set("")
 
     def vin_identity_received(self, identity):
         self.last_identity = dict(identity or {})
@@ -32,7 +39,7 @@ class VinWorkflowMixin:
         if not self.active or self.backend is None:
             messagebox.showinfo("VIN o'qish", "Avval Scanmatik 2 Pro adapterini ulang.")
             return
-        if self.mode.get() == "DEMO":
+        if isinstance(self.backend, Simulator):
             messagebox.showinfo("VIN o'qish", "DEMO haqiqiy VIN o'qimaydi. J2534 USB rejimini tanlang.")
             return
         if self.busy:
