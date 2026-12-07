@@ -20,6 +20,12 @@ Mustaqil Windows diagnostika dasturi: Chevrolet Cobalt, Gentra, Spark, Lacetti, 
 | Offline dasturiy xato tahlili | P0601/P0602/P0606/P0630 va U-kodlar bo‘yicha konservativ yo‘riqnomalar; qayta proshivka yo‘q |
 | ECU yozish / xatoni o‘chirish / AutoStart faollashtirish | **Mavjud emas** |
 
+## Usta rejimi — oddiy ishlash
+
+Dasturni ochganda **USTA REJIMI** birinchi bo‘lib chiqadi. Olti katta tugma: **Avtomobilni ulash**, **Xatolarni o‘qish**, **Nosozlik sababini ko‘rish**, **Ta’mirdan oldin**, **Ta’mirdan keyin**, **Solishtirish**. Usta ekran ko‘rsatmalariga amal qilishi mumkin. Xato javob yoki DLL arxitekturasi muammosida oddiy o‘zbekcha maslahat beriladi. Bu yordam haqiqiy Chevrolet avtomobilida J2534 mosligini avtomatik tasdiqlamaydi.
+
+Bosqichli dasturdan foydalanish uchun xatolarni faqat o‘qish yetarli emas: fizik tekshiruv va ta’mirdan keyin qayta diagnostika talab qilinadi. DTCni o‘chirish, ECU flash, remote start yoqish mavjud emas.
+
 ## Ishlash tartibi
 1. Windows x64 yoki x86 EXE ni GitHub Actions artifact’dan yuklab oling.
 2. Scanmatik 2 Pro rasmiy J2534 drayverini o‘rnating; EXE va DLL 32/64-bit mos bo‘lsin.
