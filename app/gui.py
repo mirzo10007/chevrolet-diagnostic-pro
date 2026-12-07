@@ -135,7 +135,8 @@ class GUI:
         ttk.Button(buttons,text='Oldingi holatni saqlash',command=lambda:self.capture('before')).pack(side='left',padx=4)
         ttk.Button(buttons,text='Keyingi holatni saqlash',command=lambda:self.capture('after')).pack(side='left',padx=4)
         ttk.Button(buttons,text='Solishtirish',command=self.compare).pack(side='left',padx=4)
-        ttk.Button(buttons,text='Freeze Frame holati',command=self.freeze_status).pack(side='left',padx=4)
+        ttk.Button(buttons,text='Freeze Frame / DTC status',command=self.freeze_status).pack(side='left',padx=4)
+        ttk.Button(buttons,text='VIN / Calibration',command=self.read_identity).pack(side='left',padx=4)
         self.advancedview=tk.Text(advanced,wrap='word',height=25)
         self.advancedview.pack(fill='both',expand=True,pady=8)
         visitbar=ttk.Frame(history)
@@ -353,9 +354,37 @@ class GUI:
             except Exception as exc:self.q.put(('error',str(exc)))
         threading.Thread(target=worker,daemon=True).start()
     def freeze_status(self):
-        self.advanced_text('Freeze Frame (Mode 02) va DTC statuslari uchun protokol adapterda hali tasdiqlanmagan.\\n'
-                           'Bu jonli sensor qiymatlari Freeze Frame emas. DEMOda ham bu farq saqlanadi.\\n'
-                           'Mode 03: saqlangan DTC; Mode 07: pending; Mode 0A: permanent — keyingi moslik sinovi.')
+        if not self.active or not self.backend:
+            self.advanced_text('Adapter ulanmagan.')
+            return
+        if isinstance(self.backend,Simulator):
+            self.advanced_text('DEMO: haqiqiy Freeze Frame ma’lumotlari yo‘q.\\n'
+                               'Stored/pending/permanent DTC holatlari real ECU o‘lchovi emas.')
+            return
+        if self.busy:return
+        self.busy=True
+        backend=self.backend
+        def worker():
+            try:
+                result={'dtc_status':backend.dtc_status(),'freeze_frame_mode02':backend.freeze_frame(),
+                        'warning':'Eksperimental standart OBD o‘qish; modelga xos tasdiq talab qilinadi'}
+                self.q.put(('advanced',('DTC holatlari va Freeze Frame',result)))
+            except Exception as exc:self.q.put(('error',str(exc)))
+        threading.Thread(target=worker,daemon=True).start()
+    def read_identity(self):
+        if not self.active or not self.backend:
+            self.advanced_text('Adapter ulanmagan.')
+            return
+        if isinstance(self.backend,Simulator):
+            self.advanced_text('DEMO: haqiqiy VIN yoki ECU kalibrovkasi aniqlanmagan.')
+            return
+        if self.busy:return
+        self.busy=True
+        backend=self.backend
+        def worker():
+            try:self.q.put(('advanced',('Mode 09 identifikatsiya (eksperimental)',backend.identity())))
+            except Exception as exc:self.q.put(('error',str(exc)))
+        threading.Thread(target=worker,daemon=True).start()
     def capture(self,phase):
         if not self.active or self.backend is None:
             messagebox.showinfo('Ulanish','Avval DEMO yoki J2534 ga ulang.')
