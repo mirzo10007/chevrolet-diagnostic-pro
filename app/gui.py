@@ -159,6 +159,17 @@ class GUI(VinWorkflowMixin):
         self.homeview.pack(fill='both',expand=True)
         ttk.Button(home,text='Ulanish muammosini tekshirish',command=self.mechanic_connection_help).pack(anchor='e',pady=5)
         self.update_home()
+        for page,title,subtitle in (
+            (live,'Jonli sensorlar','RPM, harorat, MAP va boshqa parametrlarni kuzatish'),
+            (dtc,'Xato kodlari (DTC)','Saqlangan kodlarni o‘qing va sababini tekshiring'),
+            (history,'Mijozlar va servis tarixi','Avtomobil tashriflari va bajarilgan ishlar'),
+            (guide,'Nosozlik sabablarini tekshirish','Offline qoidalar va bosqichma-bosqich yordam'),
+            (advanced,'Kengaytirilgan diagnostika','Standart OBD, Freeze Frame va taqqoslash'),
+        ):
+            ttk.Label(page,text=title,style='PageTitle.TLabel').pack(
+                anchor='w',pady=(1,3))
+            ttk.Label(page,text=subtitle,style='Subtle.TLabel').pack(
+                anchor='w',pady=(0,10))
         controls=ttk.Frame(live)
         controls.pack(fill='x')
         ttk.Label(controls,text='Demo yuklama').pack(side='left')
