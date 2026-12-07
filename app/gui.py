@@ -7,6 +7,8 @@ from datetime import datetime
 from tkinter import filedialog, messagebox, ttk
 from .core import MODELS,PIDS,DTC_DESCRIPTIONS,Simulator
 from .j2534 import registered_drivers,J2534OBD
+from .diagnosis import analyze,format_report
+from .storage import record_session,get_sessions
 
 class GUI:
     def __init__(self,root):
@@ -18,6 +20,9 @@ class GUI:
         self.busy=False
         self.q=queue.Queue()
         self.log=[]
+        self.last_codes=[]
+        self.last_values={}
+        self.vin=tk.StringVar(value='')
         self.points=[]
         self.model=tk.StringVar(value='Cobalt')
         self.year=tk.StringVar(value='2020')
@@ -58,10 +63,12 @@ class GUI:
         dtc=ttk.Frame(tabs,padding=10)
         auto=ttk.Frame(tabs,padding=10)
         history=ttk.Frame(tabs,padding=10)
+        guide=ttk.Frame(tabs,padding=10)
         tabs.add(live,text='Jonli sensorlar')
         tabs.add(dtc,text='DTC xatolar')
         tabs.add(auto,text='Cobalt AutoStart')
         tabs.add(history,text='Jurnal')
+        tabs.add(guide,text='Nosozlikni bartaraf etish')
         controls=ttk.Frame(live)
         controls.pack(fill='x')
         ttk.Label(controls,text='Demo yuklama').pack(side='left')
@@ -78,6 +85,7 @@ class GUI:
         self.graph=tk.Canvas(live,height=130,bg='#132039')
         self.graph.pack(fill='x')
         ttk.Button(dtc,text='Xatolarni o‘qish (Mode 03)',command=self.read_dtcs).pack(anchor='w',pady=8)
+        ttk.Button(dtc,text='Tekshirish yo‘riqnomasi',command=self.troubleshoot).pack(anchor='w')
         self.dtcview=tk.Text(dtc,height=20)
         self.dtcview.pack(fill='both',expand=True)
         note=('Cobalt 2013–2026, avtomat uzatma, zavod kalit pulti.\n\n'
@@ -86,6 +94,19 @@ class GUI:
               'P, kapot, immobilayzer himoyasi avtomobilning zavod tizimida saqlanishi shart.\n\n'
               'Ushbu dasturda faollashtirish, ECU yozish va xavfsizlikni chetlab o‘tish YO‘Q.')
         ttk.Label(auto,text=note,justify='left',wraplength=790).pack(anchor='w',pady=16)
+        guidebar=ttk.Frame(guide)
+        guidebar.pack(fill='x')
+        ttk.Label(guidebar,text='DTC kodi').pack(side='left')
+        self.manual_code=tk.StringVar()
+        ttk.Entry(guidebar,textvariable=self.manual_code,width=12).pack(side='left',padx=7)
+        ttk.Button(guidebar,text='Tahlil',command=self.troubleshoot).pack(side='left')
+        ttk.Button(guidebar,text='Servis tashrifini saqlash',command=self.save_visit).pack(side='right')
+        vinbar=ttk.Frame(guide)
+        vinbar.pack(fill='x',pady=8)
+        ttk.Label(vinbar,text='VIN (ixtiyoriy)').pack(side='left')
+        ttk.Entry(vinbar,textvariable=self.vin,width=22).pack(side='left',padx=8)
+        self.guideview=tk.Text(guide,wrap='word',height=20)
+        self.guideview.pack(fill='both',expand=True)
         self.history=tk.Text(history,height=20)
         self.history.pack(fill='both',expand=True)
         ttk.Label(frame,textvariable=self.status,relief='sunken',padding=7).pack(fill='x',pady=5)
@@ -199,6 +220,7 @@ class GUI:
                 'rejim':self.mode.get(),**data}
         self.log.append(record)
         self.log=self.log[-5000:]
+        self.last_values=dict(data)
         self.status.set(f'{self.model.get()} | {self.mode.get()} | RPM: {data.get("rpm")} | Antifriz: {data.get("coolant")} °C')
     def read_dtcs(self):
         if not self.active or not self.backend or self.busy:
@@ -214,12 +236,32 @@ class GUI:
             except Exception as exc:self.q.put(('error',str(exc)))
         threading.Thread(target=job,daemon=True).start()
     def show_dtcs(self,codes):
+        self.last_codes=list(codes)
         self.dtcview.delete('1.0','end')
         if not codes:
             self.dtcview.insert('end','Xato topilmadi yoki ECU javob qaytarmadi. Barcha bloklar tekshirildi degani emas.')
         for code in codes:
             self.dtcview.insert('end',code+' — '+DTC_DESCRIPTIONS.get(code,'Mahalliy bazada tavsif yo‘q')+'\n\n')
         self.note('DTC o‘qildi: '+(', '.join(codes) if codes else 'natija bo‘sh'))
+    def troubleshoot(self):
+        custom=self.manual_code.get().upper().strip()
+        codes=[custom] if custom else self.last_codes
+        if not codes:
+            messagebox.showinfo('DTC','Avval xatolarni o‘qing yoki DTC kodini kiriting.')
+            return
+        reports=analyze(codes,self.last_values,self.model.get(),self.year.get())
+        self.guideview.delete('1.0','end')
+        self.guideview.insert('end','\\n\\n'+'='*62+'\\n\\n'.join(format_report(r) for r in reports))
+        self.note('Offline tekshirish yo‘riqnomasi tayyor: '+', '.join(codes))
+    def save_visit(self):
+        try:
+            db=record_session(self.model.get(),self.year.get(),self.mode.get(),
+                              self.last_codes,self.vin.get(),
+                              'Read-only diagnostika; yakuniy tashxis ustada')
+            self.note('Servis tarixi saqlandi: '+str(db))
+            messagebox.showinfo('Saqlandi','Diagnostika tarixi SQLite bazasiga saqlandi.')
+        except Exception as exc:
+            messagebox.showerror('Saqlash xatosi',str(exc))
     def export(self):
         if not self.log:
             messagebox.showinfo('CSV','Hali yozuv yo‘q')
