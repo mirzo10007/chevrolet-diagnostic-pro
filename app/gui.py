@@ -12,6 +12,7 @@ from .storage import record_session,get_sessions
 from .advanced import scan_blocks,snapshot,compare_snapshots,summarize_series,system_capabilities
 from .selftest import check_environment
 from .customers import add_visit,list_visits
+from .software_diagnostics import inspect_software
 import json
 
 class GUI:
@@ -34,6 +35,7 @@ class GUI:
         self.points=[]
         self.before_snapshot=None
         self.after_snapshot=None
+        self.last_identity={}
         self.series=[]
         self.plot_x=tk.StringVar(value='rpm')
         self.plot_y=tk.StringVar(value='coolant')
@@ -137,6 +139,7 @@ class GUI:
         ttk.Button(buttons,text='Solishtirish',command=self.compare).pack(side='left',padx=4)
         ttk.Button(buttons,text='Freeze Frame / DTC status',command=self.freeze_status).pack(side='left',padx=4)
         ttk.Button(buttons,text='VIN / Calibration',command=self.read_identity).pack(side='left',padx=4)
+        ttk.Button(buttons,text='Dasturiy xato tahlili',command=self.software_check).pack(side='left',padx=4)
         self.advancedview=tk.Text(advanced,wrap='word',height=25)
         self.advancedview.pack(fill='both',expand=True,pady=8)
         visitbar=ttk.Frame(history)
@@ -231,6 +234,10 @@ class GUI:
                 elif typ=='data':
                     self.busy=False
                     if self.active:self.values(data)
+                elif typ=='identity':
+                    self.busy=False
+                    self.last_identity=dict(data)
+                    self.advanced_text('VIN / ECU calibration (tekshirilmagan)\\n'+json.dumps(data,ensure_ascii=False,indent=2))
                 elif typ=='advanced':
                     self.busy=False
                     title,result=data
@@ -382,9 +389,14 @@ class GUI:
         self.busy=True
         backend=self.backend
         def worker():
-            try:self.q.put(('advanced',('Mode 09 identifikatsiya (eksperimental)',backend.identity())))
+            try:self.q.put(('identity',backend.identity()))
             except Exception as exc:self.q.put(('error',str(exc)))
         threading.Thread(target=worker,daemon=True).start()
+    def software_check(self):
+        report=inspect_software(self.last_codes,self.last_identity)
+        self.advanced_text('Offline dasturiy nosozliklar tahlili (read-only)\\n'
+                           +json.dumps(report,ensure_ascii=False,indent=2))
+        self.note('Dasturiy xatolarni tekshirish yo‘riqnomasi tayyor')
     def capture(self,phase):
         if not self.active or self.backend is None:
             messagebox.showinfo('Ulanish','Avval DEMO yoki J2534 ga ulang.')
