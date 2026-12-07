@@ -93,7 +93,7 @@ def create_repair_plan(model, year, module, codes=(), vin="", ecu_part="",
         "status": "REJA: dasturlashga ruxsat berilmagan",
     }
 
-def check_oem_handoff(plan, checks=None, reference_vin="", oem_reference=""):
+def check_oem_handoff(plan, checks=None, reference_vin="", oem_reference="", scanned_vin=None):
     """Evaluate checklist for an EXTERNAL OEM process; never authorize ECU writes.
 
     All flags are technician declarations, NOT independently measured values.
@@ -116,6 +116,13 @@ def check_oem_handoff(plan, checks=None, reference_vin="", oem_reference=""):
         blockers.append("OEMga kiritilgan VIN tasdiqlanmagan")
     elif current_vin and current_vin != reference_vin:
         blockers.append("VIN MOS EMAS: dasturlashga urinmang")
+    # VIN read from emissions OBD is a separate source.  Do not treat a
+    # manually entered OEM VIN as an independently scanned VIN.
+    from .vin_programming import compare_vins
+    observed = compare_vins(current_vin, scanned_vin, reference_vin)
+    for finding in observed["blockers"]:
+        if finding not in blockers:
+            blockers.append("VIN tekshiruv: " + finding)
     if not plan.get("ecu_part") or not plan.get("current_calibration"):
         blockers.append("ECU part number yoki joriy kalibrovka to'liq yozilmagan")
     if not oem_reference.strip():
