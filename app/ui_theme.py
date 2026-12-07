@@ -171,9 +171,10 @@ class DesktopTheme:
                                  relief="flat", bd=0, padx=10, pady=8)
             except Exception:
                 pass
-        for widget in self.canvas_widgets:
+        for widget, role in self.canvas_widgets:
             try:
-                widget.configure(bg=p["chart"], highlightthickness=0, bd=0)
+                widget.configure(bg=p["background"] if role == "page" else p["chart"],
+                                 highlightthickness=0, bd=0)
             except Exception:
                 pass
 
@@ -182,8 +183,8 @@ class DesktopTheme:
         self.apply(self.mode)
         return widget
 
-    def register_canvas(self, widget):
-        self.canvas_widgets.append(widget)
+    def register_canvas(self, widget, role="chart"):
+        self.canvas_widgets.append((widget, role))
         self.apply(self.mode)
         return widget
 
