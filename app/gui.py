@@ -320,12 +320,15 @@ class GUI(VinWorkflowMixin):
                 row=i//2,column=i%2,sticky="w",padx=5,pady=3)
         buttons_repair=ttk.Frame(repair)
         buttons_repair.pack(fill="x",pady=5)
-        for label,command in (
+        for i,(label,command) in enumerate((
             ("1. Tuzatish rejasini tuzish",self.create_software_plan),
             ("2. OEM tayyorligini tekshirish",self.verify_oem_handoff),
             ("3. Hisobotni JSON saqlash",self.save_software_repair_report),
-            ("4. Ta’mirdan keyin solishtirish",self.review_software_repair)):
-            ttk.Button(buttons_repair,text=label,command=command).pack(side="left",padx=4)
+            ("4. Ta’mirdan keyin solishtirish",self.review_software_repair))):
+            ttk.Button(buttons_repair,text=label,command=command).grid(
+                row=i//2,column=i%2,sticky="ew",padx=3,pady=3)
+        buttons_repair.columnconfigure(0,weight=1)
+        buttons_repair.columnconfigure(1,weight=1)
         self.repair_view=tk.Text(repair,wrap="word",height=14,font=("Segoe UI",10))
         self.repair_view.pack(fill="both",expand=True,pady=5)
         self.repair_view.insert("end","1. DTC kodlari va ECU identifikatorlarini kiriting.\n"
