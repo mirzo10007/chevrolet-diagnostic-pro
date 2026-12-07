@@ -1,45 +1,47 @@
-# Chevrolet Diagnostic Pro — Offline v0.4 (experimental)
+# Chevrolet Diagnostic Pro — Offline v0.5 (experimental)
 
-**Avtomobillar:** Chevrolet Cobalt, Gentra, Spark va Lacetti. Windows EXE GitHub Actions orqali x64 va x86 uchun yig'iladi.
+Mustaqil Windows diagnostika dasturi: Chevrolet Cobalt, Gentra, Spark, Lacetti, Scanmatik 2 Pro (J2534), DEMO.
 
-## Hozir ishlaydigan qismlar
+## Tayyor modullar
 
-- DEMO sensorlar va to'rtta test xatosi
-- Offline OBD-II DTC bilimlar bazasi va nosozlik sabablarini tekshirish yo'riqnomasi
-- VIN, yil, model va DTC diagnostika tashrifini SQLite orqali saqlash
-- CSV sensor jurnalini eksport qilish
-- Scanmatik 2 Pro drayverini Windows registridan aniqlash
-- Tajribaviy J2534 ISO15765 11-bit 500 kbit/s **faqat o'qish**: Mode 01 PID va Mode 03 saqlangan DTC
+| Modul | Holat |
+|---|---|
+| Jonli sensorlar va 2 sensor grafigi | DEMO tayyor; J2534 eksperimental |
+| Elektron bloklarni skanerlash | Faqat generic OBD javobini tekshiradi; TCM/ABS/SRS/BCM qo‘llab-quvvatlanmaydi |
+| Freeze Frame Mode 02 | Eksperimental, qurilmada tasdiqlanmagan |
+| DTC 03/07/0A (stored/pending/permanent) | Eksperimental, qurilmada tasdiqlanmagan |
+| VIN va calibration Mode 09 | Eksperimental, noto‘g‘ri javobda unverified deb belgilaydi |
+| Offline diagnostika yordamchisi | Mahalliy tushuntiriladigan qoidalar; generativ AI emas |
+| 6 ta DTC uchun batafsil tekshirish algoritmi | Tayyor, servis hujjati bilan tekshiring |
+| Oldin/keyin snapshot va taqqoslash | Tayyor, ta’mirni avtomatik tasdiqlamaydi |
+| Mijoz, avtomobil, tashrif, kilometr, VIN, davlat raqami | Lokal SQLite baza |
+| Driver/OS/32-64-bit self-test | Tayyor; transport sinovi emas |
+| CSV sensor jurnali | Tayyor |
+| ECU yozish / xatoni o‘chirish / AutoStart faollashtirish | **Mavjud emas** |
 
-## Muhim texnik cheklovlar
+## Ishlash tartibi
+1. Windows x64 yoki x86 EXE ni GitHub Actions artifact’dan yuklab oling.
+2. Scanmatik 2 Pro rasmiy J2534 drayverini o‘rnating; EXE va DLL 32/64-bit mos bo‘lsin.
+3. Avval DEMO va **Adapter o‘zini tekshirish** bo‘limlarini sinang.
+4. Avtomobil xavfsiz va shamollatilgan joyda, harakatlanmayotgan holatda bo‘lsin.
+5. USB/J2534 orqali ulanganidan keyin standard emission OBD parametrlarini o‘qing.
+6. DTC ni tekshirish yo‘riqnomasi bilan tahlil qiling; alohida mexanik/elektr o‘lchovlari bilan tasdiqlang.
+7. Ta’mirdan avvalgi va keyingi snapshotlarni solishtiring, servis tarixini saqlang.
 
-Bu professional servisga mo'ljallangan **rivojlanayotgan dastur**; to'liq avtomobil qamrovi va real qurilmada moslik hali tasdiqlanmagan.
+## Muhim cheklov
+Ayni paytda ishlab chiqaruvchi GM moduliga xos UDS/KWP va BCM/TCM/ABS/SRS protokollari, xavfsizlik access va kalibrovka ma’lumotlari to‘liq tasdiqlanmagan. Standart OBD javobi barcha ECU topildi degani emas. Freeze Frame, Mode 07/0A va Mode 09 J2534 yo‘li real qurilmada sinovdan o'tmaguncha eksperimental hisoblanadi. Offline AI deb atalgan modul hozir qoidalarga asoslangan ekspert yordamchi, neyron model emas. Xatolarni o‘chirish yoki avtomatik ta’mirlash mavjud emas.
 
-- Hozircha barcha Chevrolet ECU/ABS/SRS/TCM/BCM bloklari qo'llab-quvvatlanmaydi; avtomobilga xos GM protokollari keyin alohida tekshiriladi.
-- Freeze Frame, Mode 07/0A, readiness, aktuator testlari, xatolarni o'chirish va ECU/BCM dasturlash hozircha mavjud emas.
-- Xatoni o'chirish nosozlikni mexanik/elektr tuzatmaydi. DTC tavsiyalar ehtimoliy sabablar, aniq tashxis emas.
-- Cobalt AutoStart 2013–2026 zavod pulti funksiyasi hali moslik tekshiruvida; avtozavod faollashtirish yo'q.
-- Scanmatik 2 Pro uchun rasmiy drayverni alohida o'rnating. Dastur va DLL arxitekturasi 32/64-bit mos bo'lishi kerak.
-- J2534 ISO15765 qurilma va avtomobilda sinovdan o'tmaguncha faqat xavfsiz ustaxona sharoitida foydalaning.
+Dastur internet talab qilmaydi, ammo EXE build qilish paytida GitHub Actions internetdan paketlar oladi. EXE va adapter o‘rtasidagi haqiqiy aloqa hali tasdiqlanmagan.
 
-## Windows EXE yuklab olish
-[GitHub Actions](https://github.com/mirzo10007/chevrolet-diagnostic-pro/actions) bo'limidan **Build Windows EXE** ni oching. Muvaffaqiyatli run ostidagi *Artifacts* dan x64 yoki x86 paketni yuklang. Python o'rnatish shart emas, adapter drayveri kerak.
+## Windows EXE
+[GitHub Actions](https://github.com/mirzo10007/chevrolet-diagnostic-pro/actions) → **Build Windows EXE** → oxirgi muvaffaqiyatli run → **Artifacts**.
 
-## Manba koddan
-
+## Ishlab chiqish va testlar
 ```powershell
+py -3.14 -m compileall -q app tests run.py
 py -3.14 -m unittest discover -s tests -v
 py -3.14 run.py
 ```
 
-## Windows lokal EXE build
-`BUILD_EXE.bat` ni ishga tushiring. GitHub Actions build internet orqali PyInstaller o'rnatadi; **yig'ilgan dastur** foydalanishda internetsiz ishlashi mumkin.
-
-## Ish tartibi
-1. Avval DEMO sensorlarni sinang.
-2. Windows'da Scanmatik 2 Pro drayverini o'rnating.
-3. J2534 USB rejimida DTC va sensorlarni **faqat o'qing**.
-4. "Nosozlikni bartaraf etish" bo'limida DTC kodini kiriting yoki o'qilgan kodlar bo'yicha tekshirish yo'riqnomasini oching.
-5. Tashrifni SQLite bazasiga saqlang; ta'mirdan keyin qayta diagnostika qiling.
-
-Mijoz avtomobili harakatlanayotgan paytda diagnostika o'tkazmang. Issiq dvigatel/sovutish tizimi, yuqori kuchlanish va aylanayotgan qismlardan ehtiyot bo'ling. Havo aylanishi yetarli bo'lmagan xonada dvigatelni ishlatmang.
+## Xavfsizlik
+J2534 Mode 04 (clear DTC), Mode 08 va boshqa ECU/BCM konfiguratsiya yozish buyruqlari bloklangan. Bu dastur mutaxassis diagnostikasini almashtirmaydi.
