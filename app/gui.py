@@ -11,6 +11,7 @@ from .diagnosis import analyze,format_report
 from .storage import record_session,get_sessions
 from .advanced import scan_blocks,snapshot,compare_snapshots,summarize_series,system_capabilities
 from .selftest import check_environment
+from .customers import add_visit,list_visits
 import json
 
 class GUI:
@@ -26,6 +27,10 @@ class GUI:
         self.last_codes=[]
         self.last_values={}
         self.vin=tk.StringVar(value='')
+        self.customer=tk.StringVar(value='')
+        self.phone=tk.StringVar(value='')
+        self.plate=tk.StringVar(value='')
+        self.mileage=tk.StringVar(value='')
         self.points=[]
         self.before_snapshot=None
         self.after_snapshot=None
@@ -133,6 +138,16 @@ class GUI:
         ttk.Button(buttons,text='Freeze Frame holati',command=self.freeze_status).pack(side='left',padx=4)
         self.advancedview=tk.Text(advanced,wrap='word',height=25)
         self.advancedview.pack(fill='both',expand=True,pady=8)
+        visitbar=ttk.Frame(history)
+        visitbar.pack(fill='x',pady=4)
+        for label,var,width in [('Mijoz',self.customer,18),('Telefon',self.phone,14),
+                                 ('Davlat raqami',self.plate,12),('Km',self.mileage,9)]:
+            ttk.Label(visitbar,text=label).pack(side='left',padx=3)
+            ttk.Entry(visitbar,textvariable=var,width=width).pack(side='left',padx=3)
+        visitbuttons=ttk.Frame(history)
+        visitbuttons.pack(fill='x')
+        ttk.Button(visitbuttons,text='Tashrifni saqlash',command=self.save_customer).pack(side='left',padx=4)
+        ttk.Button(visitbuttons,text='Tashriflar tarixi',command=self.show_customers).pack(side='left',padx=4)
         self.history=tk.Text(history,height=20)
         self.history.pack(fill='both',expand=True)
         ttk.Label(frame,textvariable=self.status,relief='sunken',padding=7).pack(fill='x',pady=5)
@@ -296,6 +311,26 @@ class GUI:
             messagebox.showinfo('Saqlandi','Diagnostika tarixi SQLite bazasiga saqlandi.')
         except Exception as exc:
             messagebox.showerror('Saqlash xatosi',str(exc))
+    def save_customer(self):
+        try:
+            visit_id=add_visit(self.customer.get(),self.model.get(),self.year.get(),
+                vin=self.vin.get(),plate=self.plate.get(),phone=self.phone.get(),
+                mileage_km=self.mileage.get(),dtcs=self.last_codes,
+                phase='after' if self.after_snapshot else 'before',
+                note='Read-only; repair not independently verified',source=self.mode.get())
+            self.note('Servis tashrifi saqlandi: #'+str(visit_id))
+            self.show_customers()
+        except Exception as exc:
+            messagebox.showerror('Servis tarixi',str(exc))
+    def show_customers(self):
+        try:
+            items=list_visits()
+            self.history.delete('1.0','end')
+            for row in items:
+                self.history.insert('end',f'#{row[0]} | {row[1]} | {row[2]} | '
+                    f'{row[3]} {row[4]} | {row[6]} | {row[8]} | {row[9]}\\n')
+        except Exception as exc:
+            messagebox.showerror('Servis tarixi',str(exc))
     def advanced_text(self,value):
         self.advancedview.delete('1.0','end')
         self.advancedview.insert('end',value)
