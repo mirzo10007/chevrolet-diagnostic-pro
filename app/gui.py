@@ -79,7 +79,7 @@ class GUI(VinWorkflowMixin):
         identity.pack(side='left',fill='x',expand=True)
         ttk.Label(identity,text='CHEVROLET DIAGNOSTIC PRO',
                   style='HeaderTitle.TLabel').pack(anchor='w')
-        ttk.Label(identity,text='USTA BOSHQARUV PANELI  /  OFFLINE  /  FAҚAT O‘QISH',
+        ttk.Label(identity,text='USTA BOSHQARUV PANELI  /  OFFLINE  /  FAQAT O‘QISH',
                   style='HeaderHint.TLabel').pack(anchor='w')
         ttk.Button(header,textvariable=self.theme_button_text,
                    command=self.toggle_theme).pack(side='right',padx=3,pady=6)
@@ -124,8 +124,8 @@ class GUI(VinWorkflowMixin):
         repair=self.repair_scroller.inner
         self.tabs=tabs
         self.home_tab=home
-        ttk.Label(home,text='AVTOMOBIL DIAGNOSTIKASI — 6 OSON BOSQICH',
-                  font=('Segoe UI',15,'bold')).pack(anchor='w',pady=(2,10))
+        ttk.Label(home,text='Diagnostika boshqaruv paneli',
+                  style='PageTitle.TLabel').pack(anchor='w',pady=(2,10))
         ttk.Label(home,text='Model va yilni yuqoridan tanlang. DEMO — o‘rganish uchun; J2534 USB — haqiqiy adapter.',
                   wraplength=850).pack(anchor='w')
         actions=ttk.Frame(home)
@@ -139,7 +139,7 @@ class GUI(VinWorkflowMixin):
             ("6. SOLISHTIRISH",self.mechanic_compare),
             ("ECU DASTURIY XATOSINI TUZATISH REJASI",self.open_repair)]:
             ttk.Button(actions,text=label,command=command).pack(fill='x',pady=3,ipady=5)
-        self.homeview=tk.Text(home,wrap='word',font=('Segoe UI',10),height=13)
+        self.homeview=tk.Text(home,wrap='word',font=('Segoe UI',10),height=8)
         self.homeview.pack(fill='both',expand=True)
         ttk.Button(home,text='Ulanish muammosini tekshirish',command=self.mechanic_connection_help).pack(anchor='e',pady=5)
         self.update_home()
