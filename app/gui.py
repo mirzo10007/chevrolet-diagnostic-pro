@@ -128,8 +128,19 @@ class GUI(VinWorkflowMixin):
                   style='PageTitle.TLabel').pack(anchor='w',pady=(2,10))
         ttk.Label(home,text='Model va yilni yuqoridan tanlang. DEMO — o‘rganish uchun; J2534 USB — haqiqiy adapter.',
                   wraplength=850).pack(anchor='w')
+        stats=ttk.Frame(home)
+        stats.pack(fill='x',pady=(12,5))
+        for idx,(name,value) in enumerate((
+            ('AVTOMOBIL',self.car_summary),
+            ('ULANISH',self.connection_summary),
+            ('DTC HOLATI',self.codes_summary))):
+            card=ttk.Frame(stats,style='Card.TFrame',padding=(14,10))
+            card.grid(row=0,column=idx,sticky='nsew',padx=(0,8))
+            stats.columnconfigure(idx,weight=1)
+            ttk.Label(card,text=name,style='CardTitle.TLabel').pack(anchor='w')
+            ttk.Label(card,textvariable=value,style='CardValue.TLabel').pack(anchor='w',pady=(4,0))
         actions=ttk.Frame(home)
-        actions.pack(fill='x',pady=10)
+        actions.pack(fill='x',pady=(8,8))
         for label,command in [
             ("1. AVTOMOBILNI ULASH",self.connect),
             ("2. XATOLARNI O‘QISH",self.read_dtcs),
