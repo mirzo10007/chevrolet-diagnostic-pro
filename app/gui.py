@@ -13,13 +13,14 @@ from .advanced import scan_blocks,snapshot,compare_snapshots,summarize_series,sy
 from .selftest import check_environment
 from .customers import add_visit,list_visits
 from .software_diagnostics import inspect_software
+from .software_repair import create_repair_plan, check_oem_handoff, format_repair_plan
 from .technician import format_workflow,guidance_text,connection_help
 import json
 
 class GUI:
     def __init__(self,root):
         self.root=root
-        root.title('Chevrolet Diagnostic Pro — Usta rejimi — OFFLINE v0.6')
+        root.title('Chevrolet Diagnostic Pro — Usta rejimi — OFFLINE v0.7')
         root.minsize(910,630)
         root.geometry('1000x710')
         self.backend=None
@@ -38,6 +39,8 @@ class GUI:
         self.before_snapshot=None
         self.after_snapshot=None
         self.last_identity={}
+        self.repair_plan=None
+        self.handoff=None
         self.codes_read=False
         self.compared=False
         self.series=[]
@@ -92,6 +95,9 @@ class GUI:
         tabs.add(guide,text='Nosozlikni bartaraf etish')
         advanced=ttk.Frame(tabs,padding=10)
         tabs.add(advanced,text='Kengaytirilgan tekshiruv')
+        repair=ttk.Frame(tabs,padding=12)
+        tabs.add(repair,text='Dasturiy ta’mir')
+        self.repair_tab=repair
         self.tabs=tabs
         self.home_tab=home
         ttk.Label(home,text='AVTOMOBIL DIAGNOSTIKASI — 6 OSON BOSQICH',
@@ -106,7 +112,8 @@ class GUI:
             ("3. NOSOZLIK SABABINI KO‘RISH",self.mechanic_guidance),
             ("4. TA’MIRDAN OLDIN",lambda:self.capture('before')),
             ("5. TA’MIRDAN KEYIN",lambda:self.capture('after')),
-            ("6. SOLISHTIRISH",self.mechanic_compare)]:
+            ("6. SOLISHTIRISH",self.mechanic_compare),
+            ("ECU DASTURIY XATOSINI TUZATISH REJASI",self.open_repair)]:
             ttk.Button(actions,text=label,command=command).pack(fill='x',pady=3,ipady=5)
         self.homeview=tk.Text(home,wrap='word',font=('Segoe UI',10),height=13)
         self.homeview.pack(fill='both',expand=True)
@@ -168,6 +175,80 @@ class GUI:
         ttk.Button(buttons,text='Dasturiy xato tahlili',command=self.software_check).pack(side='left',padx=4)
         self.advancedview=tk.Text(advanced,wrap='word',height=25)
         self.advancedview.pack(fill='both',expand=True,pady=8)
+        # Technician-directed software repair workflow. NO ECU writes.
+        ttk.Label(repair,text="DASTURIY NOSOZLIKNI TUZATISH REJASI",
+                  font=("Segoe UI",15,"bold")).pack(anchor="w",pady=(0,6))
+        ttk.Label(repair,text="Bu bo‘lim xatoni tekshirish, OEM mosligini baholash va "
+                  "ta’mirdan keyin qayta diagnostika qilish uchun. ECUga yozish YO‘Q.",
+                  wraplength=850).pack(anchor="w",pady=(0,9))
+        self.repair_module=tk.StringVar(value="ECM")
+        self.repair_codes=tk.StringVar()
+        self.repair_part=tk.StringVar()
+        self.repair_cal=tk.StringVar()
+        self.repair_oem_vin=tk.StringVar()
+        self.repair_oem_ref=tk.StringVar()
+        self.repair_note=tk.StringVar()
+        inputs=ttk.Frame(repair)
+        inputs.pack(fill="x",pady=2)
+        for i,(label,var,width,values) in enumerate((
+             ("Blok",self.repair_module,9,("ECM","TCM","BCM","ABS","SRS")),
+             ("DTC kodlari",self.repair_codes,17,None),
+             ("ECU raqami",self.repair_part,18,None),
+             ("Kalibrovka ID",self.repair_cal,18,None))):
+            cell=ttk.Frame(inputs)
+            cell.grid(row=0,column=i,sticky="ew",padx=4)
+            ttk.Label(cell,text=label).pack(anchor="w")
+            if values:
+                ttk.Combobox(cell,textvariable=var,state="readonly",
+                             values=values,width=width).pack(fill="x")
+            else:
+                ttk.Entry(cell,textvariable=var,width=width).pack(fill="x")
+            inputs.columnconfigure(i,weight=1)
+        oemrow=ttk.Frame(repair)
+        oemrow.pack(fill="x",pady=6)
+        for i,(label,var,width) in enumerate((
+             ("OEMda tasdiqlangan VIN",self.repair_oem_vin,21),
+             ("OEM byulleten/protsedura raqami",self.repair_oem_ref,25),
+             ("Usta izohi",self.repair_note,25))):
+            cell=ttk.Frame(oemrow)
+            cell.grid(row=0,column=i,padx=4,sticky="ew")
+            ttk.Label(cell,text=label).pack(anchor="w")
+            ttk.Entry(cell,textvariable=var,width=width).pack(fill="x")
+            oemrow.columnconfigure(i,weight=1)
+        ttk.Label(repair,text="Quyidagi bandlar ustaning qo‘lda belgilagan ma’lumoti; "
+                  "dastur ularni avtomatik tasdiqlamaydi.",
+                  wraplength=850).pack(anchor="w")
+        self.repair_checks={}
+        checks=(
+          ("recorded_baseline","DTC va sensorlar saqlandi"),
+          ("power_supply","Barqaror quvvat manbai bor"),
+          ("vehicle_secure","Avtomobil xavfsiz holatda"),
+          ("authorized_tool","Litsenziyali OEM dastur mavjud"),
+          ("matching_calibration","VIN/ECU uchun OEM moslik tekshirildi"),
+          ("recovery_procedure","OEM tiklash tartibi ma’lum"))
+        checkframe=ttk.Frame(repair)
+        checkframe.pack(fill="x",pady=7)
+        for i,(key,label) in enumerate(checks):
+            state=tk.BooleanVar(value=False)
+            self.repair_checks[key]=state
+            ttk.Checkbutton(checkframe,text=label,variable=state).grid(
+                row=i//2,column=i%2,sticky="w",padx=5,pady=3)
+        buttons_repair=ttk.Frame(repair)
+        buttons_repair.pack(fill="x",pady=5)
+        for label,command in (
+            ("1. Tuzatish rejasini tuzish",self.create_software_plan),
+            ("2. OEM tayyorligini tekshirish",self.verify_oem_handoff),
+            ("3. Hisobotni JSON saqlash",self.save_software_repair_report),
+            ("4. Ta’mirdan keyin solishtirish",self.review_software_repair)):
+            ttk.Button(buttons_repair,text=label,command=command).pack(side="left",padx=4)
+        self.repair_view=tk.Text(repair,wrap="word",height=14,font=("Segoe UI",10))
+        self.repair_view.pack(fill="both",expand=True,pady=5)
+        self.repair_view.insert("end","1. DTC kodlari va ECU identifikatorlarini kiriting.\\n"
+                                "2. Tuzatish rejasini oling.\\n"
+                                "3. OEM mosligi va quvvat shartlarini tekshiring.\\n"
+                                "4. Zarur bo‘lsa rasmiy OEM vositasida vakolatli usta ishlaydi.\\n"
+                                "5. Dastur oldin/keyin natijalarni solishtiradi.\\n"
+                                "PROSHIVKA YOZISH FUNKSIYASI MAVJUD EMAS.")
         visitbar=ttk.Frame(history)
         visitbar.pack(fill='x',pady=4)
         for label,var,width in [('Mijoz',self.customer,18),('Telefon',self.phone,14),
@@ -483,6 +564,57 @@ class GUI:
             '\nAdapter ro‘yxatda: '+('Ha' if report['scanmatik_detected'] else 'Yo‘q')+
             '\nJarayon arxitekturasi: '+str(report['process_bits'])+'-bit')
         self.homeview.see('end')
+    def open_repair(self):
+        if self.last_codes and not self.repair_codes.get().strip():
+            self.repair_codes.set(", ".join(self.last_codes))
+        self.tabs.select(self.repair_tab)
+    def create_software_plan(self):
+        try:
+            typed=[x.strip() for x in self.repair_codes.get().replace(";",",").split(",") if x.strip()]
+            codes=typed or list(self.last_codes)
+            self.repair_plan=create_repair_plan(
+                self.model.get(),self.year.get(),self.repair_module.get(),
+                codes=codes,vin=self.vin.get(),ecu_part=self.repair_part.get(),
+                calibration=self.repair_cal.get(),technician_note=self.repair_note.get(),
+                identity=self.last_identity)
+            self.handoff=None
+            self.repair_view.delete("1.0","end")
+            self.repair_view.insert("end",format_repair_plan(self.repair_plan))
+            self.note("Dasturiy nosozlikni tuzatish rejasi tuzildi (yozish yo‘q)")
+        except Exception as exc:
+            messagebox.showerror("Dasturiy tuzatish",str(exc))
+    def verify_oem_handoff(self):
+        if not self.repair_plan:
+            messagebox.showinfo("Reja","Avval tuzatish rejasini yarating.")
+            return
+        state={name:var.get() for name,var in self.repair_checks.items()}
+        self.handoff=check_oem_handoff(
+            self.repair_plan,state,
+            reference_vin=self.repair_oem_vin.get(),
+            oem_reference=self.repair_oem_ref.get())
+        self.repair_view.delete("1.0","end")
+        self.repair_view.insert("end",format_repair_plan(self.repair_plan,self.handoff))
+        self.note("OEM tayyorgarlik tekshirildi: faqat ma’lumot, yozish bloklangan")
+    def save_software_repair_report(self):
+        if not self.repair_plan:
+            messagebox.showinfo("Reja","Avval tuzatish rejasini yarating.")
+            return
+        path=filedialog.asksaveasfilename(
+            title="Dasturiy tuzatish rejasini saqlash",
+            defaultextension=".json",filetypes=[("JSON","*.json")])
+        if not path:return
+        with open(path,"w",encoding="utf-8") as fp:
+            json.dump({"plan":self.repair_plan,"oem_handoff":self.handoff},
+                      fp,ensure_ascii=False,indent=2)
+        self.note("Dasturiy tuzatish rejasining lokal hisoboti saqlandi")
+    def review_software_repair(self):
+        if not self.before_snapshot or not self.after_snapshot:
+            messagebox.showinfo("Tekshirish","Avval va keyin sensor/DTC snapshotlarini oling. "
+                                "Bu bo‘lim ECUga yozmaydi.")
+            self.tabs.select(6)
+            return
+        self.compare()
+        self.tabs.select(6)
     def export(self):
         if not self.log:
             messagebox.showinfo('CSV','Hali yozuv yo‘q')
