@@ -36,3 +36,31 @@ class VINProgrammingTests(unittest.TestCase):
         report=format_vin_job(job)
         self.assertIn("YOZMAYDI",report)
         self.assertIn("TO'XTATILGAN",report)
+
+    def test_mode09_vin_decoding_with_item_index(self):
+        from app.advanced import decode_vin_payload
+        self.assertEqual(decode_vin_payload(b"\\x01" + VIN.encode("ascii")), VIN)
+        self.assertEqual(decode_vin_payload(b"\\x00\\x01" + VIN.encode("ascii")), VIN)
+        self.assertIsNone(decode_vin_payload(b"\\x01" + b"BAD"))
+
+    def test_j2534_identity_read_only_response(self):
+        from app.j2534 import J2534OBD
+        adapter = object.__new__(J2534OBD)
+        adapter.query = lambda mode,pid,timeout=2.5: (
+            b"\\x01"+VIN.encode("ascii") if (mode,pid)==(9,2)
+            else b"\\x01EXAMPLE_CAL" if (mode,pid)==(9,4)
+            else None
+        )
+        identity = adapter.identity()
+        self.assertEqual(identity["vin"],VIN)
+        self.assertEqual(identity["vin_source"],"read_only_obd_mode09_pid02")
+        self.assertEqual(identity["vin_status"],"obd_mode09_read_unverified")
+        self.assertEqual(identity["calibration_status"],"raw_unverified")
+
+    def test_invalid_ecu_vin_does_not_become_authority(self):
+        from app.j2534 import J2534OBD
+        adapter = object.__new__(J2534OBD)
+        adapter.query = lambda mode,pid,timeout=2.5: b"bad" if pid == 2 else None
+        identity = adapter.identity()
+        self.assertIsNone(identity["vin"])
+        self.assertEqual(identity["vin_status"],"invalid_or_incomplete_response")
